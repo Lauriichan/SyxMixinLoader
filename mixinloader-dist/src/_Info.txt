@@ -1,0 +1,4 @@
+NAME: "${project.name}",
+DESC: "${mod.description}",
+VERSION: "${project.version}",
+AUTHOR: "${mod.authors}",

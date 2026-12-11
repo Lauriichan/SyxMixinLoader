@@ -1,0 +1,163 @@
+package me.lauriichan.songsofsyx.mixin.agent;
+
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.lang.instrument.Instrumentation;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+
+import org.spongepowered.asm.launch.MixinBootstrap;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.MixinEnvironment.Option;
+import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
+
+public final class MixinAgent {
+
+    private static final String AGENT_PREFIX = "-javaagent:";
+
+    private static Path agentJar, userDataDir;
+    private static SettingsEditor settings;
+    private static List<String> activeMods = List.of();
+
+    private MixinAgent() {
+        throw new UnsupportedOperationException();
+    }
+
+    public static void premain(String arguments, Instrumentation instrumentation) {
+        try {
+            premain0(arguments, instrumentation);
+        } catch (Throwable throwable) {
+            throwable.printStackTrace(System.err);
+        }
+    }
+
+    private static void redirectSystem() {
+        Path logDir = userDataDir.resolve("logs/mixinloader");
+        try {
+            Files.createDirectories(logDir);
+        } catch (IOException _ignore) {
+        }
+        try {
+            System.setOut(new PrintStream(
+                new RedirectStream(System.out, new PrintStream(new FileOutputStream(logDir.resolve("latest.log").toFile()), true)), true));
+        } catch (FileNotFoundException _ignore) {
+        }
+        try {
+            System.setErr(new PrintStream(
+                new RedirectStream(System.err, new PrintStream(new FileOutputStream(logDir.resolve("latest_error.log").toFile()), true)),
+                true));
+        } catch (FileNotFoundException _ignore) {
+        }
+    }
+
+    public static void premain0(String arguments, Instrumentation instrumentation) {
+        if (!prepare()) {
+            return;
+        }
+        redirectSystem();
+        ArrayList<ModFinder.Mod> mods = new ArrayList<>();
+        ModFinder modFinder = new ModFinder(steamDir(), userDataDir.resolve("mods"));
+        for (String activeMod : activeMods) {
+            ModFinder.Mod mod = modFinder.findMod(activeMod);
+            if (mod == null) {
+                continue;
+            }
+            mods.add(mod);
+        }
+        ModFinder.Mod mod = mods.stream().filter(mode -> mode.name().equals("MixinLoader")).findFirst().orElse(null);
+        if (mod == null) {
+            uninstallAgent();
+            return;
+        }
+
+        // Load libraries
+        try (Stream<Path> libraryStream = Files.list(mod.directory().resolve("libraries"))) {
+            Iterator<Path> iter = libraryStream.iterator();
+            while (iter.hasNext()) {
+                instrumentation.appendToSystemClassLoaderSearch(new JarFile(iter.next().toFile()));
+            }
+        } catch (IOException _ignore) {
+            uninstallAgent();
+            return;
+        }
+
+        System.setProperty("mixin.env.disableRefMap", "true");
+
+        MixinBootstrap.init();
+
+        MixinService service = (MixinService) org.spongepowered.asm.service.MixinService.getService();
+
+        instrumentation.addTransformer(new MixinClassFileTransformer(service));
+
+        new MixinLoaderImpl(activeMods, mods, service, instrumentation);
+
+        service.moveToPhase(Phase.PREINIT);
+
+        MixinEnvironment.getEnvironment(Phase.PREINIT).setOption(Option.DISABLE_REFMAP, false);
+    }
+
+    private static Path steamDir() {
+        Path directory = Paths.get("").toAbsolutePath(), name;
+        while (directory != null) {
+            name = directory.getFileName();
+            if (name == null || !name.toString().toLowerCase().equals("steamapps")) {
+                directory = directory.getParent();
+                continue;
+            }
+            Path workshop = directory.resolve("workshop/content/1162750");
+            if (Files.isDirectory(workshop)) {
+                return workshop;
+            }
+            // No need to go further, we are at the correct location already
+            break;
+        }
+        return null;
+    }
+
+    private static boolean prepare() {
+        try {
+            agentJar = Path.of(MixinAgent.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        } catch (URISyntaxException _ignore) {
+            return false;
+        }
+        userDataDir = agentJar.getParent().getParent();
+        settings = new SettingsEditor(userDataDir.resolve("settings/LauncherSettings.txt"));
+        try {
+            settings.read();
+        } catch (IOException _ignore) {
+            return false;
+        }
+        settings.getList("MODS").ifPresent(mods -> activeMods = mods);
+        return true;
+    }
+
+    private static void uninstallAgent() {
+        System.out.println("[MixinLoader] Uninstalling agent because mod was not available or libraries failed to load.");
+        settings.getList("JVM_ARGS3").ifPresent(args -> {
+            String agent;
+            for (int i = 0; i < args.size(); i++) {
+                agent = args.get(i);
+                if (!agent.startsWith(AGENT_PREFIX) || !agent.endsWith("MixinAgent.jar")) {
+                    continue;
+                }
+                args.remove(i--);
+            }
+            settings.setList("JVM_ARGS3", args);
+            try {
+                settings.write();
+            } catch (IOException _ignore) {
+                _ignore.printStackTrace(System.err);
+            }
+        });
+    }
+
+}
