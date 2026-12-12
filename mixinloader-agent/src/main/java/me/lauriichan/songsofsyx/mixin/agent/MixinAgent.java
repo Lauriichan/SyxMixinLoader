@@ -23,6 +23,8 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Option;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 
+import com.llamalad7.mixinextras.MixinExtrasBootstrap;
+
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 
 public final class MixinAgent {
@@ -106,6 +108,7 @@ public final class MixinAgent {
         System.setProperty("mixin.env.disableRefMap", "true");
 
         MixinBootstrap.init();
+        MixinExtrasBootstrap.init();
 
         MixinService service = (MixinService) org.spongepowered.asm.service.MixinService.getService();
 

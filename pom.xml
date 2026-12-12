@@ -16,7 +16,7 @@
 	<properties>
 		<project.java.version>21</project.java.version>
 	</properties>
-	
+
 	<distributionManagement>
 		<repository>
 			<id>lauriichan</id>
@@ -37,6 +37,11 @@
 				<groupId>org.spongepowered</groupId>
 				<artifactId>mixin</artifactId>
 				<version>0.8.7</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.llamalad7</groupId>
+				<artifactId>mixinextras-common</artifactId>
+				<version>0.4.1</version>
 			</dependency>
 			<dependency>
 				<groupId>net.fabricmc</groupId>
@@ -119,7 +124,7 @@
 			</resource>
 		</resources>
 	</build>
-	
+
 	<profiles>
 		<profile>
 			<id>os-windows</id>

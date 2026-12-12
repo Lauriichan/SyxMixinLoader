@@ -73,6 +73,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("sun.");
         tracker.exclude("com.sun.");
         tracker.exclude("org.spongepowered.");
+        tracker.exclude("com.llamalad7.mixinextras.");
         tracker.exclude("org.objectweb.asm.");
         tracker.exclude("org.w3c.");
         tracker.exclude("org.xml.");

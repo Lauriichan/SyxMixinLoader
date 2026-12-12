@@ -28,6 +28,10 @@
 			<artifactId>mixin</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>io.github.llamalad7</groupId>
+			<artifactId>mixinextras-common</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>net.fabricmc</groupId>
 			<artifactId>access-widener</artifactId>
 		</dependency>
