@@ -5,11 +5,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.security.CodeSigner;
 import java.security.CodeSource;
 import java.security.SecureClassLoader;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Iterator;
 import java.util.Map;
@@ -61,8 +63,12 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         return new ModClassLoader(modManager, service, info, parent, urls.toArray(URL[]::new), files.toArray(File[]::new));
     }
 
-    public static record JarRecord(File file, URL url, JarFile jar, Manifest manifest, boolean manifestLoaded, String cleanFileName)
-        implements IModJar {
+    public static record JarRecord(File file, URL url, String jarUrl, JarFile jar, Manifest manifest, boolean manifestLoaded,
+        String cleanFileName) implements IModJar {
+
+        private JarRecord(File file, URL url, JarFile jar, Manifest manifest, boolean manifestLoaded, String cleanFileName) {
+            this(file, url, "jar:" + url.toExternalForm() + "!/", jar, manifest, manifestLoaded, cleanFileName);
+        }
 
         private static final String[] EMPTY = new String[0];
 
@@ -166,11 +172,13 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
                 continue;
             }
             try {
-                Class<?> clazz = loadClass0(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, false, false);
+                Class<?> clazz = loadClass0(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, false,
+                    false);
                 if (type.isAssignableFrom(clazz)) {
                     list.add(clazz.asSubclass(type));
                 }
-            } catch (ClassNotFoundException _ignore) {}
+            } catch (ClassNotFoundException _ignore) {
+            }
         }
         fullyLoaded.compareAndSet(false, true);
         return list.isEmpty() ? ObjectLists.emptyList() : ObjectLists.unmodifiable(list);
@@ -209,6 +217,37 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
     }
 
     @Override
+    protected URL findResource(String name) {
+        for (JarRecord jar : jars) {
+            JarEntry entry = jar.jar().getJarEntry(name);
+            if (entry == null) {
+                continue;
+            }
+            try {
+                return URI.create(jar.jarUrl + entry.getName()).toURL();
+            } catch (MalformedURLException _ignore) {}
+        }
+        return libraryLoader.findLibraryResource(name);
+    }
+
+    @Override
+    protected Enumeration<URL> findResources(String name) throws IOException {
+        ObjectArrayList<URL> list = new ObjectArrayList<>();
+        for (JarRecord jar : jars) {
+            JarEntry entry = jar.jar().getJarEntry(name);
+            if (entry == null) {
+                continue;
+            }
+            list.add(URI.create(jar.jarUrl + entry.getName()).toURL());
+        }
+        Enumeration<URL> enumeration = libraryLoader.findLibraryResources(name);
+        while (enumeration.hasMoreElements()) {
+            list.add(enumeration.nextElement());
+        }
+        return Collections.enumeration(list.isEmpty() ? Collections.emptyList() : list);
+    }
+
+    @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         return loadClass0(name, resolve, true, true);
     }
@@ -220,11 +259,13 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             if (checkGlobal || result.getClassLoader() == this) {
                 return result;
             }
-        } catch (final ClassNotFoundException _ignore) {}
+        } catch (final ClassNotFoundException _ignore) {
+        }
         if (checkLibraries && libraryLoader != null) {
             try {
                 return libraryLoader.loadInternal(name, resolve);
-            } catch (final ClassNotFoundException _ignore) {}
+            } catch (final ClassNotFoundException _ignore) {
+            }
         }
         if (checkGlobal && fullyLoaded.get()) {
             return modManager.loadClassByName(name, resolve, this);

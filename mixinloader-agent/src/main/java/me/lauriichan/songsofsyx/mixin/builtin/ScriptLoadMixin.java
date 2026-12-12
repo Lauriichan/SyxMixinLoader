@@ -29,7 +29,7 @@ public abstract class ScriptLoadMixin {
     }
 
     @Overwrite
-    static LIST<ScriptLoad> get(String script) {
+    public static LIST<ScriptLoad> get(String script) {
         if (loaded == null) {
             getAll();
         }
@@ -37,7 +37,7 @@ public abstract class ScriptLoadMixin {
     }
 
     @Overwrite
-    static LIST<ScriptLoad> getAll() {
+    public static LIST<ScriptLoad> getAll() {
         if (loaded == null) {
             ModManagerImpl impl = (ModManagerImpl) ModManager.get();
             ObjectArrayList<ScriptLoad> allLoadedScripts = new ObjectArrayList<>();

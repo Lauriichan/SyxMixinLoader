@@ -90,7 +90,7 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
             return output;
         }
         MixinClassWriter writer = new MixinClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
-        node.accept(node);
+        node.accept(writer);
         return writer.toByteArray();
     }
 

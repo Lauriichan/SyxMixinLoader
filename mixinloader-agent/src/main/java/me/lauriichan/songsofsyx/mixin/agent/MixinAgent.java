@@ -80,12 +80,13 @@ public final class MixinAgent {
             }
             results.add(result);
         }
-        ModFinder.ModResult loaderResult = results.stream().filter(result -> result.mod() != null && result.mod().info().name().equals("MixinLoader")).findFirst().orElse(null);
+        ModFinder.ModResult loaderResult = results.stream()
+            .filter(result -> result.mod() != null && result.mod().info().name().equals("MixinLoader")).findFirst().orElse(null);
         if (loaderResult == null) {
             uninstallAgent();
             return;
         }
-        
+
         // Check java arguments and use own mod loading system
         if (isModAvailable()) {
             AgentGameHelper.restartWithoutClasspath();
@@ -102,8 +103,6 @@ public final class MixinAgent {
             uninstallAgent();
             return;
         }
-        
-        setLogLevel(Level.FINE);
 
         System.setProperty("mixin.env.disableRefMap", "true");
 
@@ -120,8 +119,8 @@ public final class MixinAgent {
 
         MixinEnvironment.getEnvironment(Phase.PREINIT).setOption(Option.DISABLE_REFMAP, false);
     }
-    
-    private static void setLogLevel(Level level) {
+
+    public static void setLogLevel(Level level) {
         Logger root = Logger.getLogger("");
         root.setLevel(level);
         for (Handler handler : root.getHandlers()) {
@@ -183,12 +182,12 @@ public final class MixinAgent {
             }
         });
     }
-    
+
     private static boolean isModAvailable() {
         try {
             Class.forName("me.lauriichan.songsofsyx.mixin.mod.ScriptInstanceDummy");
             return true;
-        } catch(ClassNotFoundException nfe) {
+        } catch (ClassNotFoundException nfe) {
             return false;
         }
     }
