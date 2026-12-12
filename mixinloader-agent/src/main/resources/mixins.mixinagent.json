@@ -5,7 +5,8 @@
 	"compatibilityLevel": "JAVA_16",
 	"mixins": [
 		"MixinLoaderModMixin",
-		"COREMixin"
+		"COREMixin",
+		"ScriptLoadMixin"
 	],
 	"target": "PREINIT"
 }

@@ -70,6 +70,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("org.objectweb.asm.");
         tracker.exclude("com.google.");
         tracker.exclude("org.apache.logging.");
+        tracker.exclude("me.lauriichan.songsofsyx.mixin.modloader.");
         tracker.exclude("me.lauriichan.songsofsyx.mixin.agent.");
         tracker.exclude("me.lauriichan.songsofsyx.mixin.api.");
         tracker.exclude("org.lwjgl.");
@@ -98,7 +99,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public CompatibilityLevel getMaxCompatibilityLevel() {
-        return CompatibilityLevel.JAVA_16;
+        return CompatibilityLevel.JAVA_21;
     }
 
     @Override
@@ -197,7 +198,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public Class<?> findAgentClass(String name, boolean initialize) throws ClassNotFoundException {
-        return findClass(name, initialize);
+        return Class.forName(name, initialize, systemLoader);
     }
 
     @Override

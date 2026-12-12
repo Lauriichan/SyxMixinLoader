@@ -2,7 +2,7 @@
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>me.lauriichan.songsofsyx.mixin</groupId>
+	<groupId>me.lauriichan.songsofsyx.mixinloader</groupId>
 	<artifactId>mixinloader-parent</artifactId>
 	<version>1.0.0</version>
 	<packaging>pom</packaging>
@@ -14,8 +14,15 @@
 	</modules>
 
 	<properties>
-		<project.java.version>16</project.java.version>
+		<project.java.version>21</project.java.version>
 	</properties>
+	
+	<distributionManagement>
+		<repository>
+			<id>lauriichan</id>
+			<url>https://maven.lauriichan.me/release</url>
+		</repository>
+	</distributionManagement>
 
 	<repositories>
 		<repository>
@@ -30,6 +37,11 @@
 				<groupId>org.spongepowered</groupId>
 				<artifactId>mixin</artifactId>
 				<version>0.8.7</version>
+			</dependency>
+			<dependency>
+				<groupId>it.unimi.dsi</groupId>
+				<artifactId>fastutil</artifactId>
+				<version>8.5.19</version>
 			</dependency>
 			<dependency>
 				<groupId>com.google.code.gson</groupId>
@@ -88,6 +100,11 @@
 						<arg>-parameters</arg>
 					</compilerArgs>
 				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-deploy-plugin</artifactId>
+				<version>3.2.0</version>
 			</plugin>
 		</plugins>
 		<resources>

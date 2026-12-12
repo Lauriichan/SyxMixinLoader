@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Option;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 
+import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
+
 public final class MixinAgent {
 
     private static final String AGENT_PREFIX = "-javaagent:";
@@ -64,23 +66,29 @@ public final class MixinAgent {
             return;
         }
         redirectSystem();
-        ArrayList<ModFinder.Mod> mods = new ArrayList<>();
+        ArrayList<ModFinder.ModResult> results = new ArrayList<>();
         ModFinder modFinder = new ModFinder(steamDir(), userDataDir.resolve("mods"));
         for (String activeMod : activeMods) {
-            ModFinder.Mod mod = modFinder.findMod(activeMod);
-            if (mod == null) {
+            ModFinder.ModResult result = modFinder.findMod(activeMod);
+            if (result == null) {
                 continue;
             }
-            mods.add(mod);
+            results.add(result);
         }
-        ModFinder.Mod mod = mods.stream().filter(mode -> mode.name().equals("MixinLoader")).findFirst().orElse(null);
-        if (mod == null) {
+        ModFinder.ModResult loaderResult = results.stream().filter(result -> result.mod() != null && result.mod().info().name().equals("MixinLoader")).findFirst().orElse(null);
+        if (loaderResult == null) {
             uninstallAgent();
             return;
         }
+        
+        // Check java arguments and use own mod loading system
+        if (isModAvailable()) {
+            AgentGameHelper.restartWithoutClasspath();
+            return;
+        }
 
-        // Load libraries
-        try (Stream<Path> libraryStream = Files.list(mod.directory().resolve("libraries"))) {
+        // Load libraries (we still have to do it sadly)
+        try (Stream<Path> libraryStream = Files.list(loaderResult.mod().directory().resolve("libraries"))) {
             Iterator<Path> iter = libraryStream.iterator();
             while (iter.hasNext()) {
                 instrumentation.appendToSystemClassLoaderSearch(new JarFile(iter.next().toFile()));
@@ -98,7 +106,7 @@ public final class MixinAgent {
 
         instrumentation.addTransformer(new MixinClassFileTransformer(service));
 
-        new MixinLoaderImpl(activeMods, mods, service, instrumentation);
+        new ModManagerImpl(results, service, instrumentation);
 
         service.moveToPhase(Phase.PREINIT);
 
@@ -158,6 +166,15 @@ public final class MixinAgent {
                 _ignore.printStackTrace(System.err);
             }
         });
+    }
+    
+    private static boolean isModAvailable() {
+        try {
+            Class.forName("me.lauriichan.songsofsyx.mixin.mod.ScriptInstanceDummy");
+            return true;
+        } catch(ClassNotFoundException nfe) {
+            return false;
+        }
     }
 
 }

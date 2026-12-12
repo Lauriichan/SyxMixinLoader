@@ -5,17 +5,24 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
 
 import game.VERSION;
+import me.lauriichan.songsofsyx.mixin.modloader.ModDiscoveryException;
 
 public final class ModFinder {
 
-    public static record Mod(String name, String description, String version, Path directory, List<File> jars) {}
+    public static record ModInfo(String name, String description, String version, String author, String info, int targetedGameVersion,
+        int textureCacheSize) {}
+
+    public static record Mod(String id, ModInfo info, Path directory, Path versionDirectory, List<File> jars) {}
+
+    public static record ModResult(String id, Path directory, Mod mod, ModDiscoveryException error) {}
 
     private final Path[] directories;
-    private final String scriptPath;
+    private final int gameVersion;
 
     public ModFinder(Path... directories) {
         ArrayList<Path> paths = new ArrayList<>(directories.length);
@@ -25,41 +32,97 @@ public final class ModFinder {
             }
         }
         this.directories = paths.toArray(Path[]::new);
-        this.scriptPath = "V" + VERSION.versionMajor(VERSION.VERSION) + "/script";
+        this.gameVersion = VERSION.versionMajor(VERSION.VERSION);
     }
 
-    public Mod findMod(String modName) {
+    public ModResult findMod(String modId) {
+        ModResult result = null, tmp = null;
         for (Path directory : directories) {
-            directory = directory.resolve(modName);
-            if (!Files.isDirectory(directory)) {
-                continue;
-            }
-            ArrayList<File> files = new ArrayList<>();
-            try (Stream<Path> dirFiles = Files.list(directory.resolve(scriptPath))) {
-                dirFiles.forEach(path -> {
-                    if (!Files.isRegularFile(path) || !path.getFileName().toString().endsWith(".jar")) {
-                        return;
-                    }
-                    files.add(path.toFile());
-                });
-            } catch (IOException _ignore) {
-                return null;
-            }
-            SettingsEditor editor = new SettingsEditor(directory.resolve("_Info.txt"));
             try {
-                editor.read();
-            } catch (IOException _ignore) {
-                return null;
+                directory = directory.resolve(modId);
+                if (!Files.isDirectory(directory)) {
+                    continue;
+                }
+                ArrayList<File> files = new ArrayList<>();
+
+                int bestVersion = -1;
+                Path versionDirectory = null;
+                try (Stream<Path> dirFiles = Files.list(directory)) {
+                    Iterator<Path> dirIter = dirFiles.iterator();
+                    String name;
+                    while (dirIter.hasNext()) {
+                        Path path = dirIter.next();
+                        if (!Files.isDirectory(path)) {
+                            continue;
+                        }
+                        name = path.getFileName().toString();
+                        if (name.charAt(0) != 'V') {
+                            continue;
+                        }
+                        int folderVersion;
+                        try {
+                            folderVersion = Integer.parseInt(name.substring(1));
+                            if (folderVersion > bestVersion && folderVersion < gameVersion) {
+                                bestVersion = folderVersion;
+                                versionDirectory = path;
+                            } else if (folderVersion == gameVersion) {
+                                bestVersion = gameVersion;
+                                versionDirectory = path;
+                                break;
+                            }
+                        } catch (RuntimeException _ignore) {
+                        }
+                    }
+                } catch (IOException exp) {
+                    if (result != null && result.error == null) {
+                        continue;
+                    }
+                    tmp = new ModResult(modId, directory, null,
+                        new ModDiscoveryException(modId, directory, "Couldn't determine targeted game version", exp));
+                    continue;
+                }
+                if (bestVersion == -1 || versionDirectory == null) {
+                    return null;
+                }
+                try (Stream<Path> scriptFolderFiles = Files.list(versionDirectory.resolve("script"))) {
+                    scriptFolderFiles.forEach(path -> {
+                        if (!Files.isRegularFile(path) || !path.getFileName().toString().endsWith(".jar")) {
+                            return;
+                        }
+                        files.add(path.toFile());
+                    });
+                } catch (IOException _ignore) {
+                }
+                SettingsEditor editor = new SettingsEditor(directory.resolve("_Info.txt"));
+                try {
+                    editor.read();
+                } catch (IOException exp) {
+                    tmp = new ModResult(modId, directory, null,
+                        new ModDiscoveryException(modId, directory, "Unable to read _Info.txt", exp));
+                }
+                String name = editor.getString("NAME").orElse("???");
+                String description = editor.getString("DESC").orElse("???");
+                String version = editor.getString("VERSION").orElse("???");
+                String author = editor.getString("AUTHOR").orElse("???");
+                String info = editor.getString("INFO").orElse("???");
+                int textureCacheSize = editor.getNumber("TEXTURE_CACHE_SIZE").orElse(4096).intValue();
+                if (textureCacheSize != 4096 && textureCacheSize != 8192 && textureCacheSize != 16384) {
+                    tmp = new ModResult(modId, directory, null, new ModDiscoveryException(modId, directory,
+                        "TEXTURE_CACHE_SIZE out of range - Accepted values are 4096, 8192 and 16384"));
+                    continue;
+                }
+                tmp = new ModResult(modId, directory,
+                    new Mod(modId, new ModInfo(name, description, version, author, info, bestVersion, textureCacheSize), directory,
+                        versionDirectory, files),
+                    null);
+            } finally {
+                if (tmp != null && result != null && result.error != null) {
+                    result = tmp;
+                    continue;
+                }
             }
-            String name = editor.getString("NAME").orElse(null);
-            String version = editor.getString("VERSION").orElse(null);
-            String description = editor.getString("DESC").orElse("");
-            if (name == null || version == null || files.isEmpty()) {
-                return null;
-            }
-            return new Mod(name, description, version, directory, files);
         }
-        return null;
+        return result;
     }
 
 }

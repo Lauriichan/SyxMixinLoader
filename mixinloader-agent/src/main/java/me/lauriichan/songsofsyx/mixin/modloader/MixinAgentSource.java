@@ -1,4 +1,4 @@
-package me.lauriichan.songsofsyx.mixin.agent;
+package me.lauriichan.songsofsyx.mixin.modloader;
 
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 
