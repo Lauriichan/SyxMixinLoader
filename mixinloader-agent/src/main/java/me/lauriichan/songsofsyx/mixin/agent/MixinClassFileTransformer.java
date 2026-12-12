@@ -1,5 +1,7 @@
 package me.lauriichan.songsofsyx.mixin.agent;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.IllegalClassFormatException;
 import java.security.ProtectionDomain;
@@ -7,44 +9,85 @@ import java.security.ProtectionDomain;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.transformers.MixinClassReader;
 import org.spongepowered.asm.transformers.MixinClassWriter;
+import org.spongepowered.asm.util.asm.ASM;
+
+import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
+import net.fabricmc.accesswidener.AccessWidener;
+import net.fabricmc.accesswidener.AccessWidenerClassVisitor;
 
 final class MixinClassFileTransformer implements ClassFileTransformer {
 
     private final IMixinTransformer transformer;
     private final MixinService service;
     private final ClassTracker tracker;
+    private final AccessWidener widener;
+
+    private final ILogger logger;
+    private ClassLoader systemLoader;
 
     public MixinClassFileTransformer(MixinService service) {
         this.service = service;
         this.transformer = service.getTransformer();
         this.tracker = (ClassTracker) service.getClassTracker();
+        this.widener = service.accessWidener();
+        this.logger = service.getLogger("MixinClassTransformer");
+    }
+
+    private ClassLoader system() {
+        if (systemLoader == null) {
+            systemLoader = ClassLoader.getSystemClassLoader();
+        }
+        return systemLoader;
     }
 
     @Override
-    public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain,
+    public byte[] transform(ClassLoader loader, String classPath, Class<?> classBeingRedefined, ProtectionDomain protectionDomain,
         byte[] classfileBuffer) throws IllegalClassFormatException {
-        if (className == null || classfileBuffer == null) {
+        if (classPath == null || classfileBuffer == null) {
+            if (classPath != null) {
+            }
             return null;
         }
-        className = className.replace('/', '.');
+        String className = classPath.replace('/', '.');
         if (!tracker.getClassRestrictions(className).isEmpty()) {
             return null;
         }
         service.setCurrentLoader(loader);
-        if (!service.hasTransformers()) {
+        byte[] output = null;
+        if (loader == system()) {
+            InputStream in;
+            if ((in = service.getClassStream(classPath)) != null) {
+                try {
+                    output = classfileBuffer = in.readAllBytes();
+                    logger.info("Replaced class '%s' with a class from a mod, NOT RECOMMENDED".formatted(className));
+                } catch (IOException exception) {
+                    logger.warn("Failed to read class bytes of game class from mod", exception);
+                }
+            }
+        }
+        boolean widen = widener.getTargets().contains(className);
+        var transformerList = service.applicableTransformers(className);
+        if (!widen && transformerList == null) {
             byte[] newBytes = transformer.transformClassBytes(className, className, classfileBuffer);
-            return newBytes == classfileBuffer ? null : newBytes;
+            return newBytes == classfileBuffer ? output : newBytes;
         }
         ClassNode node = new ClassNode();
-        new MixinClassReader(classfileBuffer, className).accept(node, ClassReader.EXPAND_FRAMES);
-        boolean modified = service.runTransformers(className, node);
+        new MixinClassReader(classfileBuffer, className)
+            .accept(widen ? AccessWidenerClassVisitor.createClassVisitor(ASM.API_VERSION, node, widener) : node, ClassReader.EXPAND_FRAMES);
+        boolean modified = widen;
+        if (transformerList != null) {
+            for (IClassTransformer transformer : transformerList) {
+                modified |= transformer.transformClassNode(className, className, node);
+            }
+        }
         modified |= transformer.transformClass(MixinEnvironment.getCurrentEnvironment(), className, node);
         if (!modified) {
-            return null;
+            return output;
         }
         MixinClassWriter writer = new MixinClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
         node.accept(node);

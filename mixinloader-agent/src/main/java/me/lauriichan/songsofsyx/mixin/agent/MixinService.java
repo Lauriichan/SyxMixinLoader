@@ -36,7 +36,10 @@ import org.spongepowered.asm.util.IConsumer;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.io.Closeables;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
+import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
+import net.fabricmc.accesswidener.AccessWidener;
 
 public final class MixinService extends MixinServiceAbstract implements IClassProvider, IClassBytecodeProvider, ITransformerProvider {
 
@@ -51,11 +54,14 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     private final ClassLoader systemLoader = ClassLoader.getSystemClassLoader();
     private final ClassTracker tracker = new ClassTracker();
+    private final AccessWidener accessWidener = new AccessWidener();
 
     private final ThreadLocal<ClassLoader> currentLoader = ThreadLocal.withInitial(() -> systemLoader);
 
     private final CopyOnWriteArrayList<IClassTransformer> transformers = new CopyOnWriteArrayList<>();
     private final Set<String> excludedTransformers = ConcurrentHashMap.newKeySet();
+
+    private ModManagerImpl modManager;
 
     private IMixinTransformer transformer;
     private IConsumer<Phase> phaseConsumer;
@@ -68,16 +74,23 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("com.sun.");
         tracker.exclude("org.spongepowered.");
         tracker.exclude("org.objectweb.asm.");
+        tracker.exclude("org.w3c.");
+        tracker.exclude("org.xml.");
         tracker.exclude("com.google.");
         tracker.exclude("org.apache.logging.");
         tracker.exclude("me.lauriichan.songsofsyx.mixin.modloader.");
         tracker.exclude("me.lauriichan.songsofsyx.mixin.agent.");
         tracker.exclude("me.lauriichan.songsofsyx.mixin.api.");
+        tracker.exclude("it.unimi.dsi.fastutil.");
         tracker.exclude("org.lwjgl.");
     }
 
     final void setCurrentLoader(ClassLoader classLoader) {
         currentLoader.set(classLoader);
+    }
+
+    final IMixinTransformer getTransformer() {
+        return transformer;
     }
 
     @Override
@@ -91,10 +104,6 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
             transformer = factory.createTransformer();
         }
         super.offer(internal);
-    }
-
-    final IMixinTransformer getTransformer() {
-        return transformer;
     }
 
     @Override
@@ -137,6 +146,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         return tracker;
     }
 
+    public AccessWidener accessWidener() {
+        return accessWidener;
+    }
+
     @Override
     public IMixinAuditTrail getAuditTrail() {
         return null;
@@ -162,15 +175,26 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public InputStream getResourceAsStream(String name) {
-        InputStream in = systemLoader.getResourceAsStream(name);
-        if (in != null) {
+        InputStream in;
+        if (modManager != null && name.endsWith(".class") && (in = modManager.findResource(name)) != null) {
             return in;
         }
         ClassLoader loader = currentLoader.get();
-        if (loader == systemLoader) {
-            return null;
+        in = loader.getResourceAsStream(name);
+        if (in != null || loader == systemLoader) {
+            return in;
         }
-        return loader.getResourceAsStream(name);
+        return systemLoader.getResourceAsStream(name);
+    }
+
+    /**
+     * Only for use in {@link MixinClassFileTransformer}
+     */
+    InputStream getClassStream(String name) {
+        if (modManager != null) {
+            return modManager.findResource(name + ".class");
+        }
+        return null;
     }
 
     @Override
@@ -215,8 +239,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     public ClassNode getClassNode(String name, boolean runTransformers, int readerFlags) throws ClassNotFoundException, IOException {
         InputStream in = null;
         try {
-            in = getResourceAsStream(name.replace('.', '/') + ".class");
-            if (in == null) {
+            if ((in = getResourceAsStream(name.replace('.', '/') + ".class")) == null) {
                 throw new ClassNotFoundException(name);
             }
             ClassNode node = new ClassNode();
@@ -227,17 +250,20 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         }
     }
 
-    final boolean runTransformers(String name, ClassNode node) {
-        boolean modified = false;
+    ObjectArrayList<IClassTransformer> applicableTransformers(String className) {
+        if (transformers.isEmpty()) {
+            return null;
+        }
+        ObjectArrayList<IClassTransformer> list = null;
         for (IClassTransformer transformer : transformers) {
-            if (excludedTransformers.contains(transformer.getName())) {
-                continue;
-            }
-            if (transformer.transformClassNode(name, name, node)) {
-                modified = true;
+            if (!excludedTransformers.contains(transformer.getName()) && transformer.isApplicable(className)) {
+                if (list == null) {
+                    list = new ObjectArrayList<>(transformers.size());
+                }
+                list.add(transformer);
             }
         }
-        return modified;
+        return list;
     }
 
     public boolean hasTransformers() {
@@ -275,6 +301,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     @Override
     public void addTransformerExclusion(String name) {
         excludedTransformers.add(name);
+    }
+
+    public void initModManger(ModManagerImpl modManager) {
+        this.modManager = modManager;
     }
 
     public boolean registerTransformer(IClassTransformer transformer) {

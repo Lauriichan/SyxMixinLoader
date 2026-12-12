@@ -116,8 +116,11 @@ public final class ModFinder {
                         versionDirectory, files),
                     null);
             } finally {
-                if (tmp != null && result != null && result.error != null) {
+                if (tmp != null && (result == null || tmp.error == null && result.error != null)) {
                     result = tmp;
+                    if (result.error == null) {
+                        break;
+                    }
                     continue;
                 }
             }

@@ -9,5 +9,6 @@ public final class ModManifestAttributes {
     public static final String MIXIN_ACTIVATOR = "MixinActivator";
     public static final String MIXIN_CONFIGS = "MixinConfigs";
     public static final String MIXIN_CLASS_TRANSFORMERS = "MixinClassTransformers";
+    public static final String MOD_ACCESS_WIDENERS = "ModAccessWideners";
 
 }

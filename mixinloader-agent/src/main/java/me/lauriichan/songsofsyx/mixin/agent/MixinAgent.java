@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.jar.JarFile;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.launch.MixinBootstrap;
@@ -97,6 +100,8 @@ public final class MixinAgent {
             uninstallAgent();
             return;
         }
+        
+        setLogLevel(Level.FINE);
 
         System.setProperty("mixin.env.disableRefMap", "true");
 
@@ -111,6 +116,14 @@ public final class MixinAgent {
         service.moveToPhase(Phase.PREINIT);
 
         MixinEnvironment.getEnvironment(Phase.PREINIT).setOption(Option.DISABLE_REFMAP, false);
+    }
+    
+    private static void setLogLevel(Level level) {
+        Logger root = Logger.getLogger("");
+        root.setLevel(level);
+        for (Handler handler : root.getHandlers()) {
+            handler.setLevel(level);
+        }
     }
 
     private static Path steamDir() {

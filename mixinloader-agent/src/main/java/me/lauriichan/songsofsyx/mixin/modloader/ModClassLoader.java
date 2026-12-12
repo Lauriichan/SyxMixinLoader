@@ -159,14 +159,21 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         JarFile file = jar.jar();
         Iterator<JarEntry> iter = file.stream().iterator();
         JarEntry entry;
+        ObjectArrayList<Class<? extends T>> list = new ObjectArrayList<>();
         while (iter.hasNext()) {
             entry = iter.next();
             if (entry.isDirectory() || !entry.getName().endsWith(".class")) {
                 continue;
             }
-
+            try {
+                Class<?> clazz = loadClass0(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, false, false);
+                if (type.isAssignableFrom(clazz)) {
+                    list.add(clazz.asSubclass(type));
+                }
+            } catch (ClassNotFoundException _ignore) {}
         }
-        return null;
+        fullyLoaded.compareAndSet(false, true);
+        return list.isEmpty() ? ObjectLists.emptyList() : ObjectLists.unmodifiable(list);
     }
 
     @Override
@@ -300,9 +307,11 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
     }
 
     private String attr(Attributes first, Attributes second, Attributes.Name name) {
-        String value = first.getValue(name);
-        if (value != null) {
-            return value;
+        if (first != null) {
+            String value = first.getValue(name);
+            if (value != null) {
+                return value;
+            }
         }
         return second.getValue(name);
     }

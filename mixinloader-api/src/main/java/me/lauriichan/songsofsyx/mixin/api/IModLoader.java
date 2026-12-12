@@ -14,6 +14,13 @@ public interface IModLoader {
      * @return the mod logger
      */
     ILogger logger();
+    
+    /**
+     * Returns the mod this mod loader belongs to
+     * 
+     * @return the mod
+     */
+    IMod mod();
 
     /**
      * Returns the library loader for this mod

@@ -5,7 +5,6 @@ import org.spongepowered.asm.service.ITreeClassTransformer;
 /**
  * Allows to transform classes
  */
-@FunctionalInterface
 public interface IClassTransformer extends ITreeClassTransformer {
 
     @Override
@@ -17,5 +16,7 @@ public interface IClassTransformer extends ITreeClassTransformer {
     default boolean isDelegationExcluded() {
         return false;
     }
+    
+    boolean isApplicable(String className);
 
 }

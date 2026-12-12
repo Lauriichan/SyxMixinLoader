@@ -22,7 +22,7 @@ public abstract class ScriptLoadMixin {
 
     private static final KeyMap<ArrayList<ScriptLoad>> cache = new KeyMap<>();
     private static LIST<ScriptLoad> loaded;
-    
+
     @Invoker
     private static ScriptLoad newScriptLoad(SCRIPT script, String className, String fileName) {
         throw new UnsupportedOperationException();
@@ -60,8 +60,11 @@ public abstract class ScriptLoadMixin {
                         throw new ModLoadException(loader, "to qoute 'some weirdness with loading scripts.'", e);
                     }
                 }
+                loader.logger()
+                    .info("Loaded %s script(s) from jar '%s' of mod '%s'".formatted(loadedScripts.size(), fileName, loader.mod().name()));
                 cache.put(fileName, new ArrayList<>(loadedScripts.toArray(ScriptLoad[]::new)));
             });
+            impl.logger().info("Loaded a total of %s script(s) from %s mod jar(s)".formatted(allLoadedScripts.size(), cache.size()));
             loaded = new ArrayList<>(allLoadedScripts.toArray(ScriptLoad[]::new));
         }
         return loaded;

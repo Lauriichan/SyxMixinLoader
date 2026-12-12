@@ -4,7 +4,6 @@
 	"package": "me.lauriichan.songsofsyx.mixin.builtin",
 	"compatibilityLevel": "JAVA_16",
 	"mixins": [
-		"MixinLoaderModMixin",
 		"COREMixin",
 		"ScriptLoadMixin"
 	],

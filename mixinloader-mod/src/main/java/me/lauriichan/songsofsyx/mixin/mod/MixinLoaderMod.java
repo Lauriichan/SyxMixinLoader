@@ -11,12 +11,26 @@ import java.util.Arrays;
 
 import init.paths.PATHS;
 import launcher.LSettings;
+import me.lauriichan.songsofsyx.mixin.api.ModManager;
 import script.SCRIPT;
 
 public class MixinLoaderMod implements SCRIPT {
 
+    private static final boolean AGENT_INSTALLED;
+    
+    static {
+        boolean installed;
+        try {
+            ModManager.get();
+            installed = true;
+        } catch(NoClassDefFoundError _ignore) {
+            installed = false;
+        }
+        AGENT_INSTALLED = installed;
+    }
+    
     public static boolean isAgentInstalled() {
-        return false;
+        return AGENT_INSTALLED;
     }
 
     private static final String AGENT_PREFIX = "-javaagent:";
