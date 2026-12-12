@@ -61,7 +61,8 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         return new ModClassLoader(modManager, service, info, parent, urls.toArray(URL[]::new), files.toArray(File[]::new));
     }
 
-    public static record JarRecord(File file, URL url, JarFile jar, Manifest manifest, boolean manifestLoaded, String cleanFileName) implements IModJar {
+    public static record JarRecord(File file, URL url, JarFile jar, Manifest manifest, boolean manifestLoaded, String cleanFileName)
+        implements IModJar {
 
         private static final String[] EMPTY = new String[0];
 
@@ -94,7 +95,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
 
     private final MixinMod mod;
     private final LibraryLoader libraryLoader;
-    
+
     private final ILogger logger;
     private final ClassTracker tracker;
     private final ModManagerImpl modManager;
@@ -167,42 +168,42 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         }
         return null;
     }
-    
+
     @Override
     public <T> ObjectList<Class<? extends T>> discover(Class<T> type) {
         ObjectArrayList<Class<? extends T>> list = new ObjectArrayList<>();
         ObjectIterator<Class<?>> iter = classes.values().iterator();
         Class<?> clazz;
-        while(iter.hasNext()) {
+        while (iter.hasNext()) {
             if (type.isAssignableFrom(clazz = iter.next())) {
                 list.add(clazz.asSubclass(type));
             }
         }
         return list.isEmpty() ? ObjectLists.emptyList() : ObjectLists.unmodifiable(list);
     }
-    
+
     @Override
     public Stream<JarRecord> jars() {
         return Arrays.stream(jars);
     }
-    
+
     /*
      * Implementation
      */
-    
+
     @Override
     public URL getResource(String name) {
         return findResource(name);
     }
-    
+
     @Override
     public Enumeration<URL> getResources(String name) throws IOException {
         return findResources(name);
     }
-    
+
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-        return loadClass0(name, resolve, true, true); 
+        return loadClass0(name, resolve, true, true);
     }
 
     Class<?> loadClass0(final String name, final boolean resolve, final boolean checkGlobal, final boolean checkLibraries)
@@ -212,12 +213,12 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             if (checkGlobal || result.getClassLoader() == this) {
                 return result;
             }
-        } catch (final ClassNotFoundException exp) {
+        } catch (final ClassNotFoundException _ignore) {}
+        if (checkLibraries && libraryLoader != null) {
+            try {
+                return libraryLoader.loadInternal(name, resolve);
+            } catch (final ClassNotFoundException _ignore) {}
         }
-        // TODO: Add library support
-        //        if (checkLibraries && libraryLoader != null) {
-        //            
-        //        }
         if (checkGlobal && fullyLoaded.get()) {
             return modManager.loadClassByName(name, resolve, this);
         }
@@ -283,7 +284,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             jar.jar().close();
         }
     }
-    
+
     /*
      * Helper
      */

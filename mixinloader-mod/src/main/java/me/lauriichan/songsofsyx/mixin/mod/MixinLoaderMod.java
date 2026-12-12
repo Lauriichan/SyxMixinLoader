@@ -63,8 +63,8 @@ public class MixinLoaderMod implements SCRIPT {
         settings.jvmArguments.set(arguments.toArray(String[]::new));
         settings.save();
 
-        // TODO: Maybe add a notice lol
-        GameHelper.restart();
+        // To ensure the agent is loading the mods
+        GameHelper.restartWithoutClasspath();
     }
 
     @Override

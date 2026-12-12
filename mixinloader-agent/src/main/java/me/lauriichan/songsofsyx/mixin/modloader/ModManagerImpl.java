@@ -109,7 +109,7 @@ public final class ModManagerImpl extends ModManager {
                 continue;
             }
             try {
-                return loader.loadClass0(name, resolve, false, false /* Need a depends on check */);
+                return loader.loadClass0(name, resolve, false, true /* TODO: Needs a depends on check otherwise libraries are not isolated */);
             } catch (final ClassNotFoundException _ignore) {
             }
         }
