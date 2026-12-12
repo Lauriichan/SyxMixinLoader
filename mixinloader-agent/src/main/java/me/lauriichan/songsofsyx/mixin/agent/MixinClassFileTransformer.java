@@ -59,7 +59,7 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
         }
         service.setCurrentLoader(loader);
         byte[] output = null;
-        if (loader == system()) {
+        if (loader == system() && service.scriptsLoaded()) {
             InputStream in;
             if ((in = service.getClassStream(classPath)) != null) {
                 try {

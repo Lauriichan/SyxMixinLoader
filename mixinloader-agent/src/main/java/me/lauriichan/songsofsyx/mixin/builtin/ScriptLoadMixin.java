@@ -55,7 +55,7 @@ public abstract class ScriptLoadMixin {
                         allLoadedScripts.add(script);
                     } catch (IllegalAccessException e) {
                         throw new ModLoadException(loader, clazz.getName()
-                            + " could not be created. Probably cause would be a non-public constructor, or constructor parameters");
+                            + " could not be created. The probable cause would be a non-public constructor, or constructor parameters");
                     } catch (Exception e) {
                         throw new ModLoadException(loader, "to qoute 'some weirdness with loading scripts.'", e);
                     }

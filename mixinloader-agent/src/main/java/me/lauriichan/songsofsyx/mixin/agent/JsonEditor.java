@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map.Entry;
 import java.util.Optional;
 
-final class SettingsEditor {
+public final class JsonEditor {
 
     private static class Reader {
 
@@ -142,7 +142,7 @@ final class SettingsEditor {
     private final Path file;
     private final HashMap<String, Object> settings = new HashMap<>();
 
-    public SettingsEditor(Path file) {
+    public JsonEditor(Path file) {
         this.file = file;
     }
 

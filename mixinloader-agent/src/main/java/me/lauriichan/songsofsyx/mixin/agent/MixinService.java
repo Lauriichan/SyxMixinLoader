@@ -2,8 +2,6 @@ package me.lauriichan.songsofsyx.mixin.agent;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,11 +11,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
-import org.spongepowered.asm.launch.platform.container.ContainerHandleURI;
 import org.spongepowered.asm.launch.platform.container.ContainerHandleVirtual;
 import org.spongepowered.asm.launch.platform.container.IContainerHandle;
 import org.spongepowered.asm.logging.ILogger;
-import org.spongepowered.asm.logging.LoggerAdapterJava;
 import org.spongepowered.asm.mixin.MixinEnvironment.CompatibilityLevel;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
@@ -85,6 +81,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("it.unimi.dsi.fastutil.");
         tracker.exclude("org.lwjgl.");
     }
+    
+    final boolean scriptsLoaded() {
+        return modManager != null && modManager.scriptsLoaded();
+    }
 
     final void setCurrentLoader(ClassLoader classLoader) {
         currentLoader.set(classLoader);
@@ -96,7 +96,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     protected ILogger createLogger(String name) {
-        return new LoggerAdapterJava(name);
+        return new MixinLogAdapter(name);
     }
 
     @Override
@@ -163,14 +163,6 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public IContainerHandle getPrimaryContainer() {
-        URI uri = null;
-        try {
-            uri = this.getClass().getProtectionDomain().getCodeSource().getLocation().toURI();
-            if (uri != null) {
-                return new ContainerHandleURI(uri);
-            }
-        } catch (URISyntaxException _ignore) {
-        }
         return new ContainerHandleVirtual(this.getName());
     }
 

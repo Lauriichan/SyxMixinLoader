@@ -32,7 +32,7 @@ public final class MixinAgent {
     private static final String AGENT_PREFIX = "-javaagent:";
 
     private static Path agentJar, userDataDir;
-    private static SettingsEditor settings;
+    private static JsonEditor settings;
     private static List<String> activeMods = List.of();
 
     private MixinAgent() {
@@ -71,6 +71,12 @@ public final class MixinAgent {
             return;
         }
         redirectSystem();
+        settings.getNumber("DEBUG").ifPresent(value -> {
+            if (value.intValue() <= 0) {
+                return;
+            }
+            setLogLevel(Level.FINE);
+        });
         ArrayList<ModFinder.ModResult> results = new ArrayList<>();
         ModFinder modFinder = new ModFinder(steamDir(), userDataDir.resolve("mods"));
         for (String activeMod : activeMods) {
@@ -102,6 +108,10 @@ public final class MixinAgent {
         } catch (IOException _ignore) {
             uninstallAgent();
             return;
+        }
+        
+        for (Handler handler : Logger.getLogger("").getHandlers()) {
+            handler.setFormatter(LogFormatter.INSTANCE);
         }
 
         System.setProperty("mixin.env.disableRefMap", "true");
@@ -153,7 +163,7 @@ public final class MixinAgent {
             return false;
         }
         userDataDir = agentJar.getParent().getParent();
-        settings = new SettingsEditor(userDataDir.resolve("settings/LauncherSettings.txt"));
+        settings = new JsonEditor(userDataDir.resolve("settings/LauncherSettings.txt"));
         try {
             settings.read();
         } catch (IOException _ignore) {

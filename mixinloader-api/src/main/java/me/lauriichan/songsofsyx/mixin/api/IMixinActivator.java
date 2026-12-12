@@ -11,9 +11,8 @@ public interface IMixinActivator {
      * Called while mod loading
      * 
      * @param mod           the mod owning the activator
-     * @param jar           the mod jar the activator is in
      * @param libraryLoader the library loader of the mod
      */
-    void load(IMod mod, IModJar jar, ILibraryLoader libraryLoader);
+    void load(IMod mod, ILibraryLoader libraryLoader);
 
 }

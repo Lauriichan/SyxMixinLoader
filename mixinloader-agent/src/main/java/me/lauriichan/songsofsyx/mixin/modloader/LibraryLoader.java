@@ -27,7 +27,19 @@ final class LibraryLoader extends URLClassLoader implements ILibraryLoader {
         addURL(url);
     }
 
-    final Class<?> loadInternal(String name, boolean resolve) throws ClassNotFoundException {
+    final Class<?> loadInternal(String name, boolean withoutSystem, boolean resolve) throws ClassNotFoundException {
+        if (withoutSystem) {
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> tmp = findLoadedClass(name);
+                if (tmp == null) {
+                    tmp = findClass(name);
+                }
+                if (resolve) {
+                    resolveClass(tmp);
+                }
+                return tmp;
+            }
+        }
         return super.loadClass(name, resolve);
     }
 
@@ -36,7 +48,7 @@ final class LibraryLoader extends URLClassLoader implements ILibraryLoader {
         try {
             return super.loadClass(name, resolve);
         } catch (ClassNotFoundException _ignore) {}
-        return loader.loadClass0(name, resolve, true, false);
+        return loader.loadClass0(name, false, resolve, true, false);
     }
     
     @Override

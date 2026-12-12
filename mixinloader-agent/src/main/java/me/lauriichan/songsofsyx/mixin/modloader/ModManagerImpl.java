@@ -7,6 +7,7 @@ import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.logging.ILogger;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.Mixins;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
+import me.lauriichan.songsofsyx.mixin.agent.JsonEditor;
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
@@ -22,7 +24,6 @@ import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
 import me.lauriichan.songsofsyx.mixin.api.IModLoader;
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
 import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
-import me.lauriichan.songsofsyx.mixin.modloader.ModClassLoader.JarRecord;
 import net.fabricmc.accesswidener.AccessWidenerReader;
 
 public final class ModManagerImpl extends ModManager {
@@ -39,6 +40,8 @@ public final class ModManagerImpl extends ModManager {
 
     private final ObjectList<MixinMod> mods;
     private final ObjectList<ModClassLoader> loaders;
+    
+    private volatile boolean scriptsLoaded = false;
 
     public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
@@ -56,28 +59,38 @@ public final class ModManagerImpl extends ModManager {
                 continue;
             }
             ModClassLoader modLoader = ModClassLoader.create(this, service, result.mod(), loader);
+            AtomicInteger configCount = new AtomicInteger(0), transformerCount = new AtomicInteger(0),
+                accessWidenerCount = new AtomicInteger(0), activatorCount = new AtomicInteger(0);
             modLoader.jars().forEach((jar) -> {
                 for (String config : jar.getAttributeList(ModManifestAttributes.MIXIN_CONFIGS)) {
                     try {
                         Mixins.addConfiguration(config, modLoader.mod());
+                        configCount.incrementAndGet();
+                        modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to initialize add mixin config '%s'".formatted(config), thrw);
                     }
                 }
                 for (String transformer : jar.getAttributeList(ModManifestAttributes.MIXIN_CLASS_TRANSFORMERS)) {
                     try {
-                        loadTransformer(modLoader, transformer, jar);
+                        loadTransformer(modLoader, transformer);
+                        transformerCount.incrementAndGet();
+                        modLoader.logger().debug("Loaded transformer '%s'".formatted(transformer));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to initialize class transformer '%s'".formatted(transformer), thrw);
                     }
                 }
-                for (String accessWidener : jar.getAttributeList(ModManifestAttributes.MOD_ACCESS_WIDENERS)) {
+                for (String accessWidener : jar.getAttributeList(ModManifestAttributes.MIXIN_ACCESS_WIDENERS)) {
                     try (InputStream stream = modLoader.getResourceAsStream(accessWidener)) {
                         if (stream == null) {
-                            modLoader.logger().error("Failed to add access widener '%s' as it doesn't exist in the jars".formatted(accessWidener));
+                            modLoader.logger()
+                                .error("Failed to add access widener '%s' as it doesn't exist in the jars".formatted(accessWidener));
                             continue;
                         }
                         accessWidenerReader.read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
+                        accessWidenerCount.incrementAndGet();
+                        modLoader.logger()
+                            .debug("Loaded access widener '%s'".formatted(accessWidener));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to add access widener '%s'".formatted(accessWidener), thrw);
                     }
@@ -85,12 +98,69 @@ public final class ModManagerImpl extends ModManager {
                 String activatorClassPath = jar.getAttribute(ModManifestAttributes.MIXIN_ACTIVATOR);
                 if (!activatorClassPath.isEmpty()) {
                     try {
-                        loadActivator(modLoader, activatorClassPath, jar);
+                        loadActivator(modLoader, activatorClassPath);
+                        activatorCount.incrementAndGet();
+                        modLoader.logger()
+                            .debug("Loaded mixin activator '%s'".formatted(activatorClassPath));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to run mixin activator '%s'".formatted(activatorClassPath), thrw);
                     }
                 }
             });
+            JsonEditor editor = modLoader.mod().mod().info().editor();
+            editor.getList("MIXIN_CONFIGS").ifPresent(configs -> {
+                for (String config : configs) {
+                    try {
+                        Mixins.addConfiguration(config, modLoader.mod());
+                        configCount.incrementAndGet();
+                        modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
+                    } catch (Throwable thrw) {
+                        modLoader.logger().error("Failed to initialize add mixin config '%s'".formatted(config), thrw);
+                    }
+                }
+            });
+            editor.getList("MIXIN_CLASS_TRANSFORMERS").ifPresent(transformers -> {
+                for (String transformer : transformers) {
+                    try {
+                        loadTransformer(modLoader, transformer);
+                        transformerCount.incrementAndGet();
+                        modLoader.logger().debug("Loaded transformer '%s'".formatted(transformer));
+                    } catch (Throwable thrw) {
+                        modLoader.logger().error("Failed to initialize class transformer '%s'".formatted(transformer), thrw);
+                    }
+                }
+            });
+            editor.getList("MIXIN_ACCESS_WIDENERS").ifPresent(accessWideners -> {
+                for (String accessWidener : accessWideners) {
+                    try (InputStream stream = modLoader.getResourceAsStream(accessWidener)) {
+                        if (stream == null) {
+                            modLoader.logger()
+                                .error("Failed to add access widener '%s' as it doesn't exist in the jars".formatted(accessWidener));
+                            continue;
+                        }
+                        accessWidenerReader.read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
+                        accessWidenerCount.incrementAndGet();
+                        modLoader.logger()
+                            .debug("Loaded access widener '%s'".formatted(accessWidener));
+                    } catch (Throwable thrw) {
+                        modLoader.logger().error("Failed to add access widener '%s'".formatted(accessWidener), thrw);
+                    }
+                }
+            });
+            editor.getString("MIXIN_ACTIVATOR").ifPresent(classPath -> {
+                if (!classPath.isEmpty()) {
+                    try {
+                        loadActivator(modLoader, classPath);
+                        activatorCount.incrementAndGet();
+                        modLoader.logger().debug("Loaded mixin activator '%s'".formatted(classPath));
+                    } catch (Throwable thrw) {
+                        modLoader.logger().error("Failed to run mixin activator '%s'".formatted(classPath), thrw);
+                    }
+                }
+            });
+            modLoader.logger()
+                .info("Registered %s mixin config(s), %s class transformer(s), %s access widener(s) and %s mixin activator(s)"
+                    .formatted(configCount, transformerCount, accessWidenerCount, activatorCount));
             mods.add(modLoader.mod());
             loaders.add(modLoader);
         }
@@ -101,20 +171,24 @@ public final class ModManagerImpl extends ModManager {
         this.loaders = ObjectLists.unmodifiable(loaders);
     }
 
-    private void loadActivator(ModClassLoader loader, String classPath, JarRecord jar) throws Throwable {
+    private void loadActivator(ModClassLoader loader, String classPath) throws Throwable {
         Class<?> clazz = loader.loadClass(classPath);
         if (!IMixinActivator.class.isAssignableFrom(clazz)) {
             throw new IllegalStateException("Class '%s' is not of type IMixinActivator".formatted(classPath));
         }
-        IMixinActivator.class.cast(clazz.getDeclaredConstructor().newInstance()).load(loader.mod(), jar, loader.libraryLoader());
+        IMixinActivator.class.cast(clazz.getDeclaredConstructor().newInstance()).load(loader.mod(), loader.libraryLoader());
     }
 
-    private void loadTransformer(ModClassLoader loader, String classPath, JarRecord jar) throws Throwable {
+    private void loadTransformer(ModClassLoader loader, String classPath) throws Throwable {
         Class<?> clazz = loader.loadClass(classPath);
         if (!IClassTransformer.class.isAssignableFrom(clazz)) {
             throw new IllegalStateException("Class '%s' is not of type IClassTransformer".formatted(classPath));
         }
         service.registerTransformer(IClassTransformer.class.cast(clazz.getDeclaredConstructor().newInstance()));
+    }
+    
+    public boolean scriptsLoaded() {
+        return scriptsLoaded;
     }
 
     public ILogger logger() {
@@ -136,11 +210,15 @@ public final class ModManagerImpl extends ModManager {
      */
 
     public void provideModInfoForScripts(IScriptInfoConsumer consumer) {
+        scriptsLoaded = true;
         loaders.stream().flatMap(loader -> loader.jars().map(jar -> Map.entry(loader, jar)))
             .forEach(entry -> consumer.accept(entry.getValue().cleanFileName(), entry.getKey()));
     }
 
     public InputStream findResource(String name) {
+        if (loaders == null) {
+            return null;
+        }
         InputStream stream;
         for (final ModClassLoader loader : loaders) {
             stream = loader.getResourceAsStream(name);
@@ -157,7 +235,7 @@ public final class ModManagerImpl extends ModManager {
                 continue;
             }
             try {
-                return loader.loadClass0(name, resolve, false,
+                return loader.loadClass0(name, false, resolve, false,
                     true /* TODO: Needs a depends on check otherwise libraries are not isolated */);
             } catch (final ClassNotFoundException _ignore) {
             }

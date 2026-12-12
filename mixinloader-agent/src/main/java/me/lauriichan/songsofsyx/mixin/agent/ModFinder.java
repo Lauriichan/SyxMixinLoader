@@ -15,7 +15,7 @@ import me.lauriichan.songsofsyx.mixin.modloader.ModDiscoveryException;
 public final class ModFinder {
 
     public static record ModInfo(String name, String description, String version, String author, String info, int targetedGameVersion,
-        int textureCacheSize) {}
+        int textureCacheSize, JsonEditor editor) {}
 
     public static record Mod(String id, ModInfo info, Path directory, Path versionDirectory, List<File> jars) {}
 
@@ -93,7 +93,7 @@ public final class ModFinder {
                     });
                 } catch (IOException _ignore) {
                 }
-                SettingsEditor editor = new SettingsEditor(directory.resolve("_Info.txt"));
+                JsonEditor editor = new JsonEditor(directory.resolve("_Info.txt"));
                 try {
                     editor.read();
                 } catch (IOException exp) {
@@ -112,7 +112,7 @@ public final class ModFinder {
                     continue;
                 }
                 tmp = new ModResult(modId, directory,
-                    new Mod(modId, new ModInfo(name, description, version, author, info, bestVersion, textureCacheSize), directory,
+                    new Mod(modId, new ModInfo(name, description, version, author, info, bestVersion, textureCacheSize, editor), directory,
                         versionDirectory, files),
                     null);
             } finally {

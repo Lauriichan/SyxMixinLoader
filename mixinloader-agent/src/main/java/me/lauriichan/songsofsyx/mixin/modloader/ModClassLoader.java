@@ -166,21 +166,20 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         Iterator<JarEntry> iter = file.stream().iterator();
         JarEntry entry;
         ObjectArrayList<Class<? extends T>> list = new ObjectArrayList<>();
+        fullyLoaded.compareAndSet(false, true);
         while (iter.hasNext()) {
             entry = iter.next();
-            if (entry.isDirectory() || !entry.getName().endsWith(".class")) {
+            if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().contains(".class")) {
                 continue;
             }
             try {
-                Class<?> clazz = loadClass0(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, false,
-                    false);
+                Class<?> clazz = Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), false, this);
                 if (type.isAssignableFrom(clazz)) {
                     list.add(clazz.asSubclass(type));
                 }
             } catch (ClassNotFoundException _ignore) {
             }
         }
-        fullyLoaded.compareAndSet(false, true);
         return list.isEmpty() ? ObjectLists.emptyList() : ObjectLists.unmodifiable(list);
     }
 
@@ -225,7 +224,8 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             }
             try {
                 return URI.create(jar.jarUrl + entry.getName()).toURL();
-            } catch (MalformedURLException _ignore) {}
+            } catch (MalformedURLException _ignore) {
+            }
         }
         return libraryLoader.findLibraryResource(name);
     }
@@ -249,13 +249,27 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
 
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-        return loadClass0(name, resolve, true, true);
+        return loadClass0(name, false, resolve, true, true);
     }
 
-    Class<?> loadClass0(final String name, final boolean resolve, final boolean checkGlobal, final boolean checkLibraries)
-        throws ClassNotFoundException {
+    Class<?> loadClass0(final String name, final boolean withoutSystem, final boolean resolve, final boolean checkGlobal,
+        final boolean checkLibraries) throws ClassNotFoundException {
         try {
-            final Class<?> result = super.loadClass(name, resolve);
+            final Class<?> result;
+            if (withoutSystem) {
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> tmp = findLoadedClass(name);
+                    if (tmp == null) {
+                        tmp = findClass(name);
+                    }
+                    if (resolve) {
+                        resolveClass(tmp);
+                    }
+                    result = tmp;
+                }
+            } else {
+                result = super.loadClass(name, resolve);
+            }
             if (checkGlobal || result.getClassLoader() == this) {
                 return result;
             }
@@ -263,7 +277,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         }
         if (checkLibraries && libraryLoader != null) {
             try {
-                return libraryLoader.loadInternal(name, resolve);
+                return libraryLoader.loadInternal(name, withoutSystem, resolve);
             } catch (final ClassNotFoundException _ignore) {
             }
         }
