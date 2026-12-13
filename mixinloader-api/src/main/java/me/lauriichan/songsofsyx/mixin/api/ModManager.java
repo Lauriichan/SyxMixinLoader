@@ -48,6 +48,10 @@ public abstract class ModManager {
         return mods().filter(mod -> mod.name().equals(modName)).findFirst().orElse(null);
     }
 
+    public IMod findModByAny(String modIdOrName) {
+        return mods().filter(mod -> mod.id().equals(modIdOrName) || mod.name().equals(modIdOrName)).findFirst().orElse(null);
+    }
+
     /**
      * Gets all mods
      * 

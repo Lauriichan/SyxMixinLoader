@@ -2,18 +2,21 @@ package me.lauriichan.songsofsyx.mixin.agent;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.launch.platform.container.ContainerHandleVirtual;
 import org.spongepowered.asm.launch.platform.container.IContainerHandle;
 import org.spongepowered.asm.logging.ILogger;
+import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.MixinEnvironment.CompatibilityLevel;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
@@ -27,12 +30,19 @@ import org.spongepowered.asm.service.ITransformer;
 import org.spongepowered.asm.service.ITransformerProvider;
 import org.spongepowered.asm.service.MixinServiceAbstract;
 import org.spongepowered.asm.transformers.MixinClassReader;
+import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.IConsumer;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.io.Closeables;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
+import it.unimi.dsi.fastutil.io.FastByteArrayInputStream;
+import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
@@ -45,6 +55,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     }
 
     private static final URL[] EMPTY = new URL[0];
+    private static final String MIXIN_PLUGIN_PATH = MixinLoaderPlugin.class.getName();
 
     private final ClassLoader systemLoader = ClassLoader.getSystemClassLoader();
     private final ClassTracker tracker = new ClassTracker();
@@ -53,8 +64,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     private final ThreadLocal<ClassLoader> currentLoader = ThreadLocal.withInitial(() -> systemLoader);
 
     private final CopyOnWriteArrayList<IClassTransformer> transformers = new CopyOnWriteArrayList<>();
-    private final Set<String> excludedTransformers = ConcurrentHashMap.newKeySet();
-    private final Set<String> mixinConfigs = ConcurrentHashMap.newKeySet();
+    private final Set<String> excludedTransformers = new CopyOnWriteArraySet<>();
+    
+    private Object2ObjectArrayMap<String, ObjectArrayFIFOQueue<String>> mixinConfigMap = new Object2ObjectArrayMap<>();
+    private ObjectArraySet<String> mixinConfigs = new ObjectArraySet<>();
     
     private final ILogger logger;
 
@@ -87,6 +100,26 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         
         // Exclude polyphon from being transformed
         tracker.exclude("vizardalpha.polyphon.", ExclusionType.TRANSFORMER);
+    }
+    
+    final String originalPlugin(String mixinPackage) {
+        if (mixinConfigMap == null) {
+            return null;
+        }
+        ObjectArrayFIFOQueue<String> queue = mixinConfigMap.get(mixinPackage);
+        if (queue == null) {
+            return null;
+        }
+        try {
+            return queue.dequeue();
+        } finally {
+            if (!queue.isEmpty()) {
+                mixinConfigMap.remove(mixinPackage);
+                if (mixinConfigMap.isEmpty()) {
+                    mixinConfigMap = null;
+                }
+            }
+        }
     }
 
     final void setCurrentLoader(ClassLoader classLoader) {
@@ -175,17 +208,28 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         if (modManager != null && name.endsWith(".class") && (in = modManager.findResource(name)) != null) {
             return in;
         }
-//        if (mixinConfigs.contains(name)) {
-//            try (InputStreamReader resourceJson = new InputStreamReader(resourceStreamFromLoader(name))) {
-//                JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
-//                if (json.has("plugin") && json.has("package")) {
-//                    
-//                }
-//                return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
-//            } catch(Exception exp) {
-//                return resourceStreamFromLoader(name);
-//            }
-//        }
+        if (mixinConfigs != null && mixinConfigs.remove(name)) {
+            if (mixinConfigs.isEmpty()) {
+                // No longer needed
+                mixinConfigs = null;
+            }
+            try (InputStreamReader resourceJson = new InputStreamReader(resourceStreamFromLoader(name))) {
+                JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
+                if (json.has("plugin") && json.has("package")) {
+                    String pkg = json.get("package").getAsString();
+                    ObjectArrayFIFOQueue<String> queue = mixinConfigMap.get(pkg);
+                    if (queue == null) {
+                        mixinConfigMap.put(pkg, queue = new ObjectArrayFIFOQueue<>());
+                    }
+                    queue.enqueue(json.get("plugin").getAsString());
+                } else if (!json.has("parent")) {
+                    json.addProperty("plugin", MIXIN_PLUGIN_PATH);
+                }
+                return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
+            } catch(Exception exp) {
+                return resourceStreamFromLoader(name);
+            }
+        }
         return resourceStreamFromLoader(name);
     }
     
@@ -245,6 +289,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
             }
             ClassNode node = new ClassNode();
             new MixinClassReader(in.readAllBytes(), name).accept(node, readerFlags);
+            if (Annotations.getInvisible(node, Mixin.class) != null) {
+                node.methods.removeIf(childNode -> AnnotationScanner.shouldBeExcluded(childNode.invisibleAnnotations));
+                node.fields.removeIf(childNode -> AnnotationScanner.shouldBeExcluded(childNode.invisibleAnnotations));
+            }
             return node;
         } finally {
             Closeables.closeQuietly(in);

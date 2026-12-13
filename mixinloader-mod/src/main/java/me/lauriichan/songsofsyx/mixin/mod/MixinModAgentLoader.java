@@ -24,6 +24,7 @@ final class MixinModAgentLoader {
     
     static void updateAgent() {
         System.out.println("[MixinLoader] Update check done, no update needed cause its not yet checked :)");
+        
     }
 
     static void installAgent() {

@@ -14,7 +14,17 @@ public @interface Mod {
         
     }
     
+    public static enum SearchMode {
+        
+        ANY,
+        ID,
+        NAME;
+        
+    }
+    
     String value();
+    
+    SearchMode searchMode() default SearchMode.ANY;
     
     ModState state() default ModState.LOADED;
 
