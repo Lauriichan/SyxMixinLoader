@@ -3,7 +3,6 @@ package me.lauriichan.songsofsyx.mixin.modloader;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +21,7 @@ import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
+import me.lauriichan.songsofsyx.mixin.api.IMixinAgentAccess;
 import me.lauriichan.songsofsyx.mixin.api.IMod;
 import me.lauriichan.songsofsyx.mixin.api.IModLoader;
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
@@ -48,7 +48,7 @@ public final class ModManagerImpl extends ModManager {
 
     private final AtomicBoolean fullyLoaded = new AtomicBoolean(false);
 
-    public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
+    public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, IMixinAgentAccess agentAccess) {
         this.service = service;
         service.initModManger(this);
         this.logger = service.getLogger("ModManager");
@@ -103,7 +103,7 @@ public final class ModManagerImpl extends ModManager {
                 String activatorClassPath = jar.getAttribute(ModManifestAttributes.MIXIN_ACTIVATOR);
                 if (!activatorClassPath.isEmpty()) {
                     try {
-                        loadActivator(modLoader, activatorClassPath);
+                        loadActivator(modLoader, activatorClassPath, agentAccess);
                         activatorCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin activator '%s'".formatted(activatorClassPath));
                     } catch (Throwable thrw) {
@@ -153,7 +153,7 @@ public final class ModManagerImpl extends ModManager {
             editor.getString("MIXIN_ACTIVATOR").ifPresent(classPath -> {
                 if (!classPath.isEmpty()) {
                     try {
-                        loadActivator(modLoader, classPath);
+                        loadActivator(modLoader, classPath, agentAccess);
                         activatorCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin activator '%s'".formatted(classPath));
                     } catch (Throwable thrw) {
@@ -173,12 +173,12 @@ public final class ModManagerImpl extends ModManager {
         this.loaders = ObjectLists.unmodifiable(loaders);
     }
 
-    private void loadActivator(ModClassLoader loader, String classPath) throws Throwable {
+    private void loadActivator(ModClassLoader loader, String classPath, IMixinAgentAccess agentAccess) throws Throwable {
         Class<?> clazz = loader.loadClass(classPath);
         if (!IMixinActivator.class.isAssignableFrom(clazz)) {
             throw new IllegalStateException("Class '%s' is not of type IMixinActivator".formatted(classPath));
         }
-        IMixinActivator.class.cast(clazz.getDeclaredConstructor().newInstance()).load(loader.mod(), loader.libraryLoader());
+        IMixinActivator.class.cast(clazz.getDeclaredConstructor().newInstance()).load(loader.mod(), loader.libraryLoader(), agentAccess);
     }
 
     private void loadTransformer(ModClassLoader loader, String classPath) throws Throwable {

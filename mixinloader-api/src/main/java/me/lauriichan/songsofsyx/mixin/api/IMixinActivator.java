@@ -12,7 +12,8 @@ public interface IMixinActivator {
      * 
      * @param mod           the mod owning the activator
      * @param libraryLoader the library loader of the mod
+     * @param agentAccess   the access to the mixin agent
      */
-    void load(IMod mod, ILibraryLoader libraryLoader);
+    void load(IMod mod, ILibraryLoader libraryLoader, IMixinAgentAccess agentAccess);
 
 }

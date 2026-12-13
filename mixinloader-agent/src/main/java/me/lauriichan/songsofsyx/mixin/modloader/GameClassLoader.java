@@ -11,7 +11,7 @@ final class GameClassLoader extends URLClassLoader {
 
     private static URL[] loadGameURLs() {
         ObjectArrayList<URL> urls = new ObjectArrayList<>();
-        String[] paths = System.getProperty("mixinloader.game.classpath", "").split(";");
+        String[] paths = System.getProperty("mixinloader.game.classpath", "").split(System.getProperty("path.separator"));
         for (String path : paths) {
             if (path.isBlank()) {
                 continue;
