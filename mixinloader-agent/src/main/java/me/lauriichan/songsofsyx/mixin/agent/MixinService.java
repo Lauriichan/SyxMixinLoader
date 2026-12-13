@@ -58,6 +58,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     private final Set<String> excludedTransformers = ConcurrentHashMap.newKeySet();
 
     private ModManagerImpl modManager;
+    private ClassLoader gameLoader = systemLoader;
 
     private IMixinTransformer transformer;
     private IConsumer<Phase> phaseConsumer;
@@ -80,10 +81,6 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("me.lauriichan.songsofsyx.mixin.api.");
         tracker.exclude("it.unimi.dsi.fastutil.");
         tracker.exclude("org.lwjgl.");
-    }
-    
-    final boolean scriptsLoaded() {
-        return modManager != null && modManager.scriptsLoaded();
     }
 
     final void setCurrentLoader(ClassLoader classLoader) {
@@ -174,20 +171,10 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         }
         ClassLoader loader = currentLoader.get();
         in = loader.getResourceAsStream(name);
-        if (in != null || loader == systemLoader) {
+        if (in != null || loader == gameLoader) {
             return in;
         }
-        return systemLoader.getResourceAsStream(name);
-    }
-
-    /**
-     * Only for use in {@link MixinClassFileTransformer}
-     */
-    InputStream getClassStream(String name) {
-        if (modManager != null) {
-            return modManager.findResource(name + ".class");
-        }
-        return null;
+        return gameLoader.getResourceAsStream(name);
     }
 
     @Override
@@ -202,14 +189,14 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public Class<?> findClass(String name, boolean initialize) throws ClassNotFoundException {
+        ClassLoader loader = currentLoader.get();
         try {
-            return Class.forName(name, initialize, systemLoader);
+            return Class.forName(name, initialize, loader);
         } catch (ClassNotFoundException exp) {
-            ClassLoader loader = currentLoader.get();
-            if (loader == systemLoader) {
+            if (loader == gameLoader || loader == systemLoader) {
                 throw exp;
             }
-            return Class.forName(name, initialize, loader);
+            return Class.forName(name, initialize, gameLoader);
         }
     }
 

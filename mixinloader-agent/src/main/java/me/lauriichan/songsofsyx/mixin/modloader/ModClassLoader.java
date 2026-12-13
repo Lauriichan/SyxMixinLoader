@@ -154,6 +154,25 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         }
         return null;
     }
+    
+    public void fullyLoad() {
+        if (!fullyLoaded.compareAndSet(false, true)) {
+            return;
+        }
+        for (JarRecord jar : jars) {
+            Iterator<JarEntry> iter = jar.jar().stream().iterator();
+            JarEntry entry;
+            while(iter.hasNext()) {
+                entry = iter.next();
+                if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().contains(".class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), false, this);
+                } catch (ClassNotFoundException _ignore) {}
+            }
+        }
+    }
 
     @Override
     @Deprecated
@@ -166,18 +185,14 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         Iterator<JarEntry> iter = file.stream().iterator();
         JarEntry entry;
         ObjectArrayList<Class<? extends T>> list = new ObjectArrayList<>();
-        fullyLoaded.compareAndSet(false, true);
         while (iter.hasNext()) {
             entry = iter.next();
             if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().contains(".class")) {
                 continue;
             }
-            try {
-                Class<?> clazz = Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), false, this);
-                if (type.isAssignableFrom(clazz)) {
-                    list.add(clazz.asSubclass(type));
-                }
-            } catch (ClassNotFoundException _ignore) {
+            Class<?> clazz = classes.get(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'));
+            if (clazz != null && type.isAssignableFrom(clazz)) {
+                list.add(clazz.asSubclass(type));
             }
         }
         return list.isEmpty() ? ObjectLists.emptyList() : ObjectLists.unmodifiable(list);

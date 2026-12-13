@@ -6,7 +6,8 @@
 	"mixins": [
 		"COREMixin",
 		"ScriptLoadMixin",
-		"ErrorHandlerMixin"
+		"ErrorHandlerMixin",
+		"ProccesserMixin"
 	],
 	"target": "PREINIT"
 }

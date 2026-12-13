@@ -71,12 +71,10 @@ public final class MixinAgent {
             return;
         }
         redirectSystem();
-        settings.getNumber("DEBUG").ifPresent(value -> {
-            if (value.intValue() <= 0) {
-                return;
-            }
+        if (Stream.concat(settings.getNumber("DEBUG").stream(), settings.getNumber("DEVELOPER").stream()).mapToInt(Number::intValue)
+            .sum() >= 1) {
             setLogLevel(Level.FINE);
-        });
+        }
         ArrayList<ModFinder.ModResult> results = new ArrayList<>();
         ModFinder modFinder = new ModFinder(steamDir(), userDataDir.resolve("mods"));
         for (String activeMod : activeMods) {
@@ -95,7 +93,7 @@ public final class MixinAgent {
 
         // Check java arguments and use own mod loading system
         if (isModAvailable()) {
-            AgentGameHelper.restartWithoutClasspath();
+            AgentGameHelper.restartWithoutClasspath(modFinder.gameVersion());
             return;
         }
 
@@ -109,7 +107,7 @@ public final class MixinAgent {
             uninstallAgent();
             return;
         }
-        
+
         for (Handler handler : Logger.getLogger("").getHandlers()) {
             handler.setFormatter(LogFormatter.INSTANCE);
         }
@@ -121,9 +119,8 @@ public final class MixinAgent {
 
         MixinService service = (MixinService) org.spongepowered.asm.service.MixinService.getService();
 
-        instrumentation.addTransformer(new MixinClassFileTransformer(service));
-
-        new ModManagerImpl(results, service, instrumentation);
+        ModManagerImpl modManager = new ModManagerImpl(results, service, instrumentation);
+        instrumentation.addTransformer(new MixinClassFileTransformer(modManager, service));
 
         service.moveToPhase(Phase.PREINIT);
 

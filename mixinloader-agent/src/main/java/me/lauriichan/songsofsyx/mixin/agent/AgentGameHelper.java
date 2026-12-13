@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 import launcher.LSettings;
+import me.lauriichan.songsofsyx.mixin.modloader.GameStarter;
 
 final class AgentGameHelper {
 
@@ -56,7 +57,7 @@ final class AgentGameHelper {
 
     }
 
-    static void restartWithoutClasspath() {
+    static void restartWithoutClasspath(int gameVersion) {
         String[] jvmArgs = new LSettings().jvmArguments.get();
         int offset = OS.CURRENT == OS.MAC ? 1 : 0;
         String[] command = new String[jvmArgs.length + 4 + offset];
@@ -66,12 +67,12 @@ final class AgentGameHelper {
         if (offset != 0) {
             command[jvmArgs.length + offset] = "-XstartOnFirstThread";
         }
-        command[jvmArgs.length + offset + 1] = "-cp";
         String baseGamePath = new File("").getAbsolutePath();
         String pathSeparator = System.getProperty("path.separator");
-        command[jvmArgs.length + offset + 2] = Arrays.stream(System.getProperty("java.class.path").split(pathSeparator))
-            .filter(str -> str.startsWith(baseGamePath)).collect(Collectors.joining(pathSeparator)) + pathSeparator;
-        command[jvmArgs.length + offset + 3] = "init.MainProcess";
+        command[jvmArgs.length + offset + 1] = "-Dmixinloader.game.classpath=" + Arrays.stream(System.getProperty("java.class.path").split(pathSeparator))
+            .filter(str -> str.startsWith(baseGamePath)).collect(Collectors.joining(pathSeparator));
+        command[jvmArgs.length + offset + 2] = "-Dmixinloader.game.version=" + gameVersion;
+        command[jvmArgs.length + offset + 3] = GameStarter.class.getName();
         try {
             new ProcessBuilder(command).inheritIO().start();
         } catch (IOException _ignore) {

@@ -32,7 +32,19 @@ public final class ModFinder {
             }
         }
         this.directories = paths.toArray(Path[]::new);
-        this.gameVersion = VERSION.versionMajor(VERSION.VERSION);
+        this.gameVersion = detectGameVersion();
+    }
+    
+    public int gameVersion() {
+        return gameVersion;
+    }
+    
+    private int detectGameVersion() {
+        String gameVersionStr = System.getProperty("mixinloader.game.version");
+        if (gameVersionStr != null) {
+            return Integer.parseInt(gameVersionStr);
+        }
+        return VERSION.versionMajor(VERSION.VERSION);
     }
 
     public ModResult findMod(String modId) {

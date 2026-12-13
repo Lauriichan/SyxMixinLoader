@@ -17,6 +17,7 @@ import org.spongepowered.asm.transformers.MixinClassWriter;
 import org.spongepowered.asm.util.asm.ASM;
 
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
+import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 import net.fabricmc.accesswidener.AccessWidener;
 import net.fabricmc.accesswidener.AccessWidenerClassVisitor;
 
@@ -28,21 +29,17 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
     private final AccessWidener widener;
 
     private final ILogger logger;
-    private ClassLoader systemLoader;
+    private final ModManagerImpl modManager;
+    private final ClassLoader gameLoader;
 
-    public MixinClassFileTransformer(MixinService service) {
+    public MixinClassFileTransformer(ModManagerImpl modManager, MixinService service) {
         this.service = service;
         this.transformer = service.getTransformer();
         this.tracker = (ClassTracker) service.getClassTracker();
         this.widener = service.accessWidener();
         this.logger = service.getLogger("MixinClassTransformer");
-    }
-
-    private ClassLoader system() {
-        if (systemLoader == null) {
-            systemLoader = ClassLoader.getSystemClassLoader();
-        }
-        return systemLoader;
+        this.modManager = modManager;
+        this.gameLoader = modManager.gameLoader();
     }
 
     @Override
@@ -59,9 +56,9 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
         }
         service.setCurrentLoader(loader);
         byte[] output = null;
-        if (loader == system() && service.scriptsLoaded()) {
+        if (loader == gameLoader) {
             InputStream in;
-            if ((in = service.getClassStream(classPath)) != null) {
+            if ((in = modManager.findResource(classPath + ".class")) != null) {
                 try {
                     output = classfileBuffer = in.readAllBytes();
                     logger.info("Replaced class '%s' with a class from a mod, NOT RECOMMENDED".formatted(className));

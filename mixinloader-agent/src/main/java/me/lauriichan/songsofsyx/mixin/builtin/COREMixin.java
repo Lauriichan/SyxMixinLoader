@@ -7,6 +7,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
+import me.lauriichan.songsofsyx.mixin.api.ModManager;
+import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 import snake2d.CORE;
 import snake2d.CORE_STATE.Constructor;
 import snake2d.util.misc.ERROR_HANDLER;
@@ -14,8 +16,13 @@ import snake2d.util.misc.ERROR_HANDLER;
 @Mixin(value = CORE.class)
 public abstract class COREMixin {
 
+    @Inject(method = "init(Lsnake2d/util/misc/ERROR_HANDLER;)V", at = @At(value = "HEAD"))
+    private static void onInitHead(ERROR_HANDLER error, CallbackInfo info) {
+        ((ModManagerImpl) ModManager.get()).fullyLoad();
+    }
+
     @Inject(method = "init(Lsnake2d/util/misc/ERROR_HANDLER;)V", at = @At(value = "TAIL"))
-    private static void onInit(ERROR_HANDLER error, CallbackInfo info) {
+    private static void onInitTail(ERROR_HANDLER error, CallbackInfo info) {
         MixinService.gotoPhase(Phase.INIT);
     }
 

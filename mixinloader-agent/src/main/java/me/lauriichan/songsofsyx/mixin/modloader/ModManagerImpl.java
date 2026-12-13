@@ -7,6 +7,7 @@ import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -25,6 +26,7 @@ import me.lauriichan.songsofsyx.mixin.api.IModLoader;
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
 import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
 import net.fabricmc.accesswidener.AccessWidenerReader;
+import net.fabricmc.accesswidener.AccessWidenerReader.AccessType;
 
 public final class ModManagerImpl extends ModManager {
 
@@ -40,15 +42,18 @@ public final class ModManagerImpl extends ModManager {
 
     private final ObjectList<MixinMod> mods;
     private final ObjectList<ModClassLoader> loaders;
-    
-    private volatile boolean scriptsLoaded = false;
+
+    private final GameClassLoader gameLoader;
+
+    private final AtomicBoolean fullyLoaded = new AtomicBoolean(false);
 
     public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
         service.initModManger(this);
         this.logger = service.getLogger("ModManager");
         Mixins.addConfiguration("mixins.mixinagent.json", new MixinAgentSource());
-        ClassLoader loader = ClassLoader.getSystemClassLoader();
+        service.accessWidener().visitClass("init/MainProcess", AccessType.ACCESSIBLE, false);
+        this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
         ObjectArrayList<MixinMod> mods = new ObjectArrayList<>();
         ObjectArrayList<ModClassLoader> loaders = new ObjectArrayList<>();
         logger.info("Loading mods...");
@@ -58,7 +63,7 @@ public final class ModManagerImpl extends ModManager {
                 logger.error("Failed to discover mod", result.error());
                 continue;
             }
-            ModClassLoader modLoader = ModClassLoader.create(this, service, result.mod(), loader);
+            ModClassLoader modLoader = ModClassLoader.create(this, service, result.mod(), gameLoader);
             AtomicInteger configCount = new AtomicInteger(0), transformerCount = new AtomicInteger(0),
                 accessWidenerCount = new AtomicInteger(0), activatorCount = new AtomicInteger(0);
             modLoader.jars().forEach((jar) -> {
@@ -89,8 +94,7 @@ public final class ModManagerImpl extends ModManager {
                         }
                         accessWidenerReader.read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
                         accessWidenerCount.incrementAndGet();
-                        modLoader.logger()
-                            .debug("Loaded access widener '%s'".formatted(accessWidener));
+                        modLoader.logger().debug("Loaded access widener '%s'".formatted(accessWidener));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to add access widener '%s'".formatted(accessWidener), thrw);
                     }
@@ -100,8 +104,7 @@ public final class ModManagerImpl extends ModManager {
                     try {
                         loadActivator(modLoader, activatorClassPath);
                         activatorCount.incrementAndGet();
-                        modLoader.logger()
-                            .debug("Loaded mixin activator '%s'".formatted(activatorClassPath));
+                        modLoader.logger().debug("Loaded mixin activator '%s'".formatted(activatorClassPath));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to run mixin activator '%s'".formatted(activatorClassPath), thrw);
                     }
@@ -140,8 +143,7 @@ public final class ModManagerImpl extends ModManager {
                         }
                         accessWidenerReader.read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
                         accessWidenerCount.incrementAndGet();
-                        modLoader.logger()
-                            .debug("Loaded access widener '%s'".formatted(accessWidener));
+                        modLoader.logger().debug("Loaded access widener '%s'".formatted(accessWidener));
                     } catch (Throwable thrw) {
                         modLoader.logger().error("Failed to add access widener '%s'".formatted(accessWidener), thrw);
                     }
@@ -158,9 +160,8 @@ public final class ModManagerImpl extends ModManager {
                     }
                 }
             });
-            modLoader.logger()
-                .info("Registered %s mixin config(s), %s class transformer(s), %s access widener(s) and %s mixin activator(s)"
-                    .formatted(configCount, transformerCount, accessWidenerCount, activatorCount));
+            modLoader.logger().info("Registered %s mixin config(s), %s class transformer(s), %s access widener(s) and %s mixin activator(s)"
+                .formatted(configCount, transformerCount, accessWidenerCount, activatorCount));
             mods.add(modLoader.mod());
             loaders.add(modLoader);
         }
@@ -186,9 +187,22 @@ public final class ModManagerImpl extends ModManager {
         }
         service.registerTransformer(IClassTransformer.class.cast(clazz.getDeclaredConstructor().newInstance()));
     }
-    
-    public boolean scriptsLoaded() {
-        return scriptsLoaded;
+
+    public GameClassLoader gameLoader() {
+        return gameLoader;
+    }
+
+    public void fullyLoad() {
+        if (!fullyLoaded.compareAndSet(false, true)) {
+            return;
+        }
+        for (ModClassLoader loader : loaders) {
+            loader.fullyLoad();
+        }
+    }
+
+    public boolean isFullyLoaded() {
+        return fullyLoaded.get();
     }
 
     public ILogger logger() {
@@ -210,7 +224,6 @@ public final class ModManagerImpl extends ModManager {
      */
 
     public void provideModInfoForScripts(IScriptInfoConsumer consumer) {
-        scriptsLoaded = true;
         loaders.stream().flatMap(loader -> loader.jars().map(jar -> Map.entry(loader, jar)))
             .forEach(entry -> consumer.accept(entry.getValue().cleanFileName(), entry.getKey()));
     }
@@ -236,6 +249,17 @@ public final class ModManagerImpl extends ModManager {
             }
             try {
                 return loader.loadClass0(name, false, resolve, false,
+                    true /* TODO: Needs a depends on check otherwise libraries are not isolated */);
+            } catch (final ClassNotFoundException _ignore) {
+            }
+        }
+        return null;
+    }
+
+    final Class<?> loadClassByNameForGame(String name, boolean resolve) {
+        for (final ModClassLoader loader : loaders) {
+            try {
+                return loader.loadClass0(name, true, resolve, false,
                     true /* TODO: Needs a depends on check otherwise libraries are not isolated */);
             } catch (final ClassNotFoundException _ignore) {
             }
