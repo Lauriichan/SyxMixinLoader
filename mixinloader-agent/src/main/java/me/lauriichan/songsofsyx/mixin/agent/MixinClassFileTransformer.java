@@ -1,7 +1,6 @@
 package me.lauriichan.songsofsyx.mixin.agent;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.IllegalClassFormatException;
 import java.security.ProtectionDomain;
@@ -18,6 +17,7 @@ import org.spongepowered.asm.util.asm.ASM;
 
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
+import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl.ModResource;
 import net.fabricmc.accesswidener.AccessWidener;
 import net.fabricmc.accesswidener.AccessWidenerClassVisitor;
 
@@ -57,13 +57,13 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
         service.setCurrentLoader(loader);
         byte[] output = null;
         if (loader == gameLoader) {
-            InputStream in;
-            if ((in = modManager.findResource(classPath + ".class")) != null) {
+            ModResource resource;
+            if ((resource = modManager.findModResource(classPath + ".class")) != null) {
                 try {
-                    output = classfileBuffer = in.readAllBytes();
-                    logger.info("Replaced class '%s' with a class from a mod, NOT RECOMMENDED".formatted(className));
+                    output = classfileBuffer = resource.stream().readAllBytes();
+                    logger.info("Replaced class '%s' with a class from the mod '%s', NOT RECOMMENDED".formatted(className, resource.mod().name()));
                 } catch (IOException exception) {
-                    logger.warn("Failed to read class bytes of game class from mod", exception);
+                    logger.warn("Failed to read class bytes of replacement class for game class '%s' from mod '%s'".formatted(className, resource.mod().name()), exception);
                 }
             }
         }

@@ -22,6 +22,7 @@ import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
+import me.lauriichan.songsofsyx.mixin.api.IMod;
 import me.lauriichan.songsofsyx.mixin.api.IModLoader;
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
 import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
@@ -222,6 +223,8 @@ public final class ModManagerImpl extends ModManager {
     /*
      * Internals
      */
+    
+    public static record ModResource(IMod mod, InputStream stream) {}
 
     public void provideModInfoForScripts(IScriptInfoConsumer consumer) {
         loaders.stream().flatMap(loader -> loader.jars().map(jar -> Map.entry(loader, jar)))
@@ -237,6 +240,20 @@ public final class ModManagerImpl extends ModManager {
             stream = loader.getResourceAsStream(name);
             if (stream != null) {
                 return stream;
+            }
+        }
+        return null;
+    }
+
+    public ModResource findModResource(String name) {
+        if (loaders == null) {
+            return null;
+        }
+        InputStream stream;
+        for (final ModClassLoader loader : loaders) {
+            stream = loader.getResourceAsStream(name);
+            if (stream != null) {
+                return new ModResource(loader.mod(), stream);
             }
         }
         return null;
