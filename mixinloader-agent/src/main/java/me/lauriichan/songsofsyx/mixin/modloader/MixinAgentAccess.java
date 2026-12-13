@@ -10,6 +10,7 @@ import java.util.Set;
 
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker;
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
+import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.api.IMixinAgentAccess;
 import me.lauriichan.songsofsyx.mixin.api.IMixinInstrumentation;
 
@@ -113,7 +114,7 @@ final class MixinAgentAccess implements IMixinAgentAccess {
 
     @Override
     public void excludeFromModifications(String packagePrefix) {
-        tracker.exclude(packagePrefix);
+        tracker.exclude(packagePrefix, ExclusionType.TRANSFORMER);
     }
 
     @Override

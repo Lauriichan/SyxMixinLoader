@@ -51,11 +51,11 @@ public final class ModManagerImpl extends ModManager {
 
     public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
-        service.initModManger(this);
+        this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
+        service.initModManger(this, gameLoader);
         this.logger = service.getLogger("ModManager");
         Mixins.addConfiguration("mixins.mixinagent.json", MixinAgentSource.SOURCE);
         service.accessWidener().visitClass("init/MainProcess", AccessType.ACCESSIBLE, false);
-        this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
         ObjectArrayList<MixinMod> mods = new ObjectArrayList<>();
         ObjectArrayList<ModClassLoader> loaders = new ObjectArrayList<>();
         logger.info("Loading mods...");

@@ -33,6 +33,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.io.Closeables;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 import net.fabricmc.accesswidener.AccessWidener;
@@ -53,6 +54,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     private final CopyOnWriteArrayList<IClassTransformer> transformers = new CopyOnWriteArrayList<>();
     private final Set<String> excludedTransformers = ConcurrentHashMap.newKeySet();
+    private final Set<String> mixinConfigs = ConcurrentHashMap.newKeySet();
     
     private final ILogger logger;
 
@@ -65,25 +67,26 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     public MixinService() {
         this.logger = getLogger(getName());
         
-        tracker.exclude("java.");
-        tracker.exclude("javax.");
-        tracker.exclude("jdk.");
-        tracker.exclude("sun.");
-        tracker.exclude("com.sun.");
-        tracker.exclude("org.spongepowered.");
-        tracker.exclude("com.llamalad7.mixinextras.");
-        tracker.exclude("org.objectweb.asm.");
-        tracker.exclude("org.w3c.");
-        tracker.exclude("org.xml.");
-        tracker.exclude("com.google.");
-        tracker.exclude("org.apache.logging.");
-        tracker.exclude("me.lauriichan.songsofsyx.mixin.modloader.");
-        tracker.exclude("me.lauriichan.songsofsyx.mixin.agent.");
-        tracker.exclude("me.lauriichan.songsofsyx.mixin.api.");
-        tracker.exclude("it.unimi.dsi.fastutil.");
-        tracker.exclude("org.lwjgl.");
+        tracker.excludeAll("java.");
+        tracker.excludeAll("javax.");
+        tracker.excludeAll("jdk.");
+        tracker.excludeAll("sun.");
+        tracker.excludeAll("com.sun.");
+        tracker.excludeAll("org.spongepowered.");
+        tracker.excludeAll("com.llamalad7.mixinextras.");
+        tracker.excludeAll("org.objectweb.asm.");
+        tracker.excludeAll("org.w3c.");
+        tracker.excludeAll("org.xml.");
+        tracker.excludeAll("com.google.");
+        tracker.excludeAll("org.apache.logging.");
+        tracker.excludeAll("me.lauriichan.songsofsyx.mixin.modloader.");
+        tracker.excludeAll("me.lauriichan.songsofsyx.mixin.agent.");
+        tracker.excludeAll("me.lauriichan.songsofsyx.mixin.api.");
+        tracker.excludeAll("it.unimi.dsi.fastutil.");
+        tracker.excludeAll("org.lwjgl.");
+        
         // Exclude polyphon from being transformed
-        tracker.exclude("vizardalpha.polyphon.");
+        tracker.exclude("vizardalpha.polyphon.", ExclusionType.TRANSFORMER);
     }
 
     final void setCurrentLoader(ClassLoader classLoader) {
@@ -172,8 +175,23 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         if (modManager != null && name.endsWith(".class") && (in = modManager.findResource(name)) != null) {
             return in;
         }
+//        if (mixinConfigs.contains(name)) {
+//            try (InputStreamReader resourceJson = new InputStreamReader(resourceStreamFromLoader(name))) {
+//                JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
+//                if (json.has("plugin") && json.has("package")) {
+//                    
+//                }
+//                return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
+//            } catch(Exception exp) {
+//                return resourceStreamFromLoader(name);
+//            }
+//        }
+        return resourceStreamFromLoader(name);
+    }
+    
+    private InputStream resourceStreamFromLoader(String name) {
         ClassLoader loader = currentLoader.get();
-        in = loader.getResourceAsStream(name);
+        InputStream in = loader.getResourceAsStream(name);
         if (in != null || loader == gameLoader) {
             return in;
         }
@@ -287,8 +305,9 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         excludedTransformers.add(name);
     }
 
-    public void initModManger(ModManagerImpl modManager) {
+    public void initModManger(ModManagerImpl modManager, ClassLoader gameLoader) {
         this.modManager = modManager;
+        this.gameLoader = gameLoader;
     }
 
     public boolean registerTransformer(IClassTransformer transformer) {

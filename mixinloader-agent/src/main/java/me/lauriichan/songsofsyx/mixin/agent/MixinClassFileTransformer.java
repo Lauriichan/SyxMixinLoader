@@ -15,6 +15,7 @@ import org.spongepowered.asm.transformers.MixinClassReader;
 import org.spongepowered.asm.transformers.MixinClassWriter;
 import org.spongepowered.asm.util.asm.ASM;
 
+import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl.ModResource;
@@ -45,13 +46,11 @@ final class MixinClassFileTransformer implements ClassFileTransformer {
     @Override
     public byte[] transform(ClassLoader loader, String classPath, Class<?> classBeingRedefined, ProtectionDomain protectionDomain,
         byte[] classfileBuffer) throws IllegalClassFormatException {
-        if (classPath == null || classfileBuffer == null) {
-            if (classPath != null) {
-            }
+        if (loader == null || classPath == null || classfileBuffer == null) {
             return null;
         }
         String className = classPath.replace('/', '.');
-        if (!tracker.getClassRestrictions(className).isEmpty()) {
+        if (tracker.getClassRestrictions(className).contains(ExclusionType.TRANSFORMER.restriction())) {
             return null;
         }
         service.setCurrentLoader(loader);

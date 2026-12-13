@@ -32,6 +32,7 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker;
+import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IModJar;
@@ -304,7 +305,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
 
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
-        if (!tracker.getClassRestrictions(name).isEmpty()) {
+        if (tracker.getClassRestrictions(name).contains(ExclusionType.CLASSLOADER.restriction())) {
             throw new ClassNotFoundException(name);
         }
         Class<?> result = classes.get(name);
