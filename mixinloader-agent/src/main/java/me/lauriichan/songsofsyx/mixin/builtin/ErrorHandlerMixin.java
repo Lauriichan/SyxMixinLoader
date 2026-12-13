@@ -22,27 +22,36 @@ public abstract class ErrorHandlerMixin {
 
     @Inject(method = "error(Ljava/lang/Throwable;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", at = @At(value = "INVOKE", target = "Lsnake2d/util/process/Proccesser;exec(Ljava/lang/Class;[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/Process;", shift = Shift.BEFORE))
     private void changeArgs(CallbackInfo info, @Local(argsOnly = true) Throwable exception, @Local(name = "args") String[] args) {
-        if (exception != null && exception.getCause() instanceof Error target) {
-            args[1] = args[4];
-            args[4] = "https://github.com/Lauriichan/SyxMixinLoader/issues";
-            StringWriter message = new StringWriter();
-            message.append("Looks like the mixinloader might have caused an oopsie!\n");
-            if (!ModManager.get().isModNameActive("GameAccessWidener")) {
-                message.append("Try to install GameAccessWidener, that should help with mod compatibility.\n");
-            }
-            ObjectArraySet<IMod> mods = possibleCausers(target);
-            if (!mods.isEmpty()) {
-                message.append("Mods contained within error:\n");
-                for (IMod cause : mods) {
-                    message.append("- ").append(cause.name()).append(" (").append(cause.version()).append(") by ").append(cause.author()).append('\n');
-                }
-            }
-            message.append('\n');
-            try (PrintWriter writer = new PrintWriter(message)) {
-                target.printStackTrace(writer);
-            }
-            args[3] = message.toString();
+        if (exception == null) {
+            return;
         }
+        // There is usually always a cause
+        if (exception.getCause() != null) {
+            exception = exception.getCause();
+        }
+        args[1] = args[4];
+        args[4] = "https://github.com/Lauriichan/SyxMixinLoader/issues";
+        StringWriter message = new StringWriter();
+        if (exception instanceof Error) {
+            message.append("MixinLoader is installed! This could be related but doesn't have to be.");
+        } else {
+            message.append("Looks like the MixinLoader might have caused an oopsie for another mod!\n");
+        }
+        if (!ModManager.get().isModNameActive("GameAccessWidener")) {
+            message.append("Try to install GameAccessWidener, that should help with mod compatibility.\n");
+        }
+        ObjectArraySet<IMod> mods = possibleCausers(exception);
+        if (!mods.isEmpty()) {
+            message.append("Mods contained within error:\n");
+            for (IMod cause : mods) {
+                message.append("- ").append(cause.name()).append(" (").append(cause.version()).append(") by ").append(cause.author()).append('\n');
+            }
+        }
+        message.append('\n');
+        try (PrintWriter writer = new PrintWriter(message)) {
+            exception.printStackTrace(writer);
+        }
+        args[3] = message.toString();
     }
     
     private static ObjectArraySet<IMod> possibleCausers(Throwable throwable) {

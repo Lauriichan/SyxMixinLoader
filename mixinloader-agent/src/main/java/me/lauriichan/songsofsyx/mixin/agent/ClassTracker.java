@@ -15,7 +15,7 @@ public final class ClassTracker implements IClassTracker {
         loaded.add(className);
     }
 
-    final void exclude(String prefix) {
+    public final void exclude(String prefix) {
         exclusions.add(prefix);
     }
 

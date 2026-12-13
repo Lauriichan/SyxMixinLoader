@@ -7,12 +7,12 @@ public interface IMixinInstrumentation extends Instrumentation {
     
     @Override
     default void appendToBootstrapClassLoaderSearch(JarFile jarfile) {
-        throw new UnsupportedOperationException();
+        throw new UnsupportedOperationException("MixinLoader restriction");
     }
     
     @Override
     default void appendToSystemClassLoaderSearch(JarFile jarfile) {
-        throw new UnsupportedOperationException();
+        throw new UnsupportedOperationException("MixinLoader restriction");
     }
-    
+
 }

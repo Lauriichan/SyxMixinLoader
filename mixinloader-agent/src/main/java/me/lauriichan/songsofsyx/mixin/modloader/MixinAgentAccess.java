@@ -1,4 +1,4 @@
-package me.lauriichan.songsofsyx.mixin.agent;
+package me.lauriichan.songsofsyx.mixin.modloader;
 
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.ClassFileTransformer;
@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import me.lauriichan.songsofsyx.mixin.agent.ClassTracker;
+import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.api.IMixinAgentAccess;
 import me.lauriichan.songsofsyx.mixin.api.IMixinInstrumentation;
 
@@ -100,7 +102,7 @@ final class MixinAgentAccess implements IMixinAgentAccess {
         }
 
     }
-    
+
     private final ClassTracker tracker;
     private final IMixinInstrumentation instrumentation;
 
@@ -108,7 +110,7 @@ final class MixinAgentAccess implements IMixinAgentAccess {
         this.tracker = (ClassTracker) service.getClassTracker();
         this.instrumentation = new RestrictedInstrumentation(instrumentation);
     }
-    
+
     @Override
     public void excludeFromModifications(String packagePrefix) {
         tracker.exclude(packagePrefix);

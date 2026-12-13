@@ -3,6 +3,7 @@ package me.lauriichan.songsofsyx.mixin.modloader;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +49,7 @@ public final class ModManagerImpl extends ModManager {
 
     private final AtomicBoolean fullyLoaded = new AtomicBoolean(false);
 
-    public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, IMixinAgentAccess agentAccess) {
+    public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
         service.initModManger(this);
         this.logger = service.getLogger("ModManager");
@@ -58,6 +59,7 @@ public final class ModManagerImpl extends ModManager {
         ObjectArrayList<MixinMod> mods = new ObjectArrayList<>();
         ObjectArrayList<ModClassLoader> loaders = new ObjectArrayList<>();
         logger.info("Loading mods...");
+        IMixinAgentAccess agentAccess = new MixinAgentAccess(service, instrumentation);
         AccessWidenerReader accessWidenerReader = new AccessWidenerReader(service.accessWidener());
         for (ModFinder.ModResult result : results) {
             if (result.mod() == null) {
