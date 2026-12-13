@@ -40,10 +40,7 @@ import net.fabricmc.accesswidener.AccessWidener;
 public final class MixinService extends MixinServiceAbstract implements IClassProvider, IClassBytecodeProvider, ITransformerProvider {
 
     public static void gotoPhase(Phase phase) {
-        MixinService service = (MixinService) org.spongepowered.asm.service.MixinService.getService();
-        ILogger logger = service.getLogger(service.getName());
-        logger.debug("Moving to phase " + phase);
-        service.moveToPhase(phase);
+        ((MixinService) org.spongepowered.asm.service.MixinService.getService()).moveToPhase(phase);
     }
 
     private static final URL[] EMPTY = new URL[0];
@@ -56,6 +53,8 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     private final CopyOnWriteArrayList<IClassTransformer> transformers = new CopyOnWriteArrayList<>();
     private final Set<String> excludedTransformers = ConcurrentHashMap.newKeySet();
+    
+    private final ILogger logger;
 
     private ModManagerImpl modManager;
     private ClassLoader gameLoader = systemLoader;
@@ -64,6 +63,8 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
     private IConsumer<Phase> phaseConsumer;
 
     public MixinService() {
+        this.logger = getLogger(getName());
+        
         tracker.exclude("java.");
         tracker.exclude("javax.");
         tracker.exclude("jdk.");
@@ -276,6 +277,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     public void moveToPhase(Phase phase) {
         if (phaseConsumer != null) {
+            logger.debug("Moving to phase %s".formatted(phase));
             phaseConsumer.accept(phase);
         }
     }
