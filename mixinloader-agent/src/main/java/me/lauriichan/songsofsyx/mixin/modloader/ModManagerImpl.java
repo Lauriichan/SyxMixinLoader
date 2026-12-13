@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.logging.ILogger;
@@ -52,7 +53,7 @@ public final class ModManagerImpl extends ModManager {
     public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
         this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
-        service.initModManger(this, gameLoader);
+        Consumer<String> mixinConfigRegistrar = service.initModManger(this, gameLoader);
         this.logger = service.getLogger("ModManager");
         Mixins.addConfiguration("mixins.mixinagent.json", MixinAgentSource.SOURCE);
         service.accessWidener().visitClass("init/MainProcess", AccessType.ACCESSIBLE, false);
@@ -73,6 +74,7 @@ public final class ModManagerImpl extends ModManager {
                 for (String config : jar.getAttributeList(ModManifestAttributes.MIXIN_CONFIGS)) {
                     try {
                         Mixins.addConfiguration(config, modLoader.mod());
+                        mixinConfigRegistrar.accept(config);
                         configCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
                     } catch (Throwable thrw) {
@@ -118,6 +120,7 @@ public final class ModManagerImpl extends ModManager {
                 for (String config : configs) {
                     try {
                         Mixins.addConfiguration(config, modLoader.mod());
+                        mixinConfigRegistrar.accept(config);
                         configCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
                     } catch (Throwable thrw) {
@@ -225,7 +228,7 @@ public final class ModManagerImpl extends ModManager {
     /*
      * Internals
      */
-    
+
     public static record ModResource(IMod mod, InputStream stream) {}
 
     public void provideModInfoForScripts(IScriptInfoConsumer consumer) {
