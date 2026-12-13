@@ -112,7 +112,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         this.mod = new MixinMod(info, this);
         this.libraryLoader = new LibraryLoader(this);
         this.modManager = modManager;
-        this.logger = modManager.getLogger("MOD/" + info.info().name());
+        this.logger = modManager.getLogger("Mod/" + info.info().name());
         this.tracker = (ClassTracker) service.getClassTracker();
         this.jars = new JarRecord[files.length];
         for (int i = 0; i < files.length; i++) {
