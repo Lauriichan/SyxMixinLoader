@@ -81,6 +81,8 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         tracker.exclude("me.lauriichan.songsofsyx.mixin.api.");
         tracker.exclude("it.unimi.dsi.fastutil.");
         tracker.exclude("org.lwjgl.");
+        // Exclude polyphon from being transformed
+        tracker.exclude("vizardalpha.polyphon.");
     }
 
     final void setCurrentLoader(ClassLoader classLoader) {
