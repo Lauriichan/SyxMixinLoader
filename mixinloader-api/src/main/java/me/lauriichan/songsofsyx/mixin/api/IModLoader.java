@@ -45,8 +45,8 @@ public interface IModLoader {
     <T> ObjectList<Class<? extends T>> discover(String fileName, Class<T> type);
 
     /**
-     * Does the same as {@link #discover(Class)} but only for the specified jar file
-     * of this loader.
+     * Goes through all loaded classes and collects the classes that are a subtype
+     * of the provided type.
      * 
      * @param  type the type of class to discover
      * 
