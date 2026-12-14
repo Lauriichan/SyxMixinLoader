@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 
 import com.llamalad7.mixinextras.MixinExtrasBootstrap;
 
+import game.VERSION;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 
 public final class MixinAgent {
@@ -92,7 +93,7 @@ public final class MixinAgent {
         }
 
         // Check java arguments and use own mod loading system
-        if (isModAvailable()) {
+        if (isGameAvailable()) {
             AgentGameHelper.restartWithoutClasspath(modFinder.gameVersion());
             return;
         }
@@ -190,11 +191,11 @@ public final class MixinAgent {
         });
     }
 
-    private static boolean isModAvailable() {
+    private static boolean isGameAvailable() {
         try {
-            Class.forName("me.lauriichan.songsofsyx.mixin.mod.ScriptInstanceDummy");
+            VERSION.class.getClass();
             return true;
-        } catch (ClassNotFoundException nfe) {
+        } catch (NoClassDefFoundError err) {
             return false;
         }
     }

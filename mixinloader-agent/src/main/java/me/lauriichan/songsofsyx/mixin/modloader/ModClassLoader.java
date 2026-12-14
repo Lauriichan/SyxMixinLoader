@@ -109,11 +109,11 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
 
     private ModClassLoader(final ModManagerImpl modManager, final MixinService service, final ModFinder.Mod info, final ClassLoader parent,
         final URL[] urls, final File[] files) {
-        super(parent);
+        super("Mod/" + info.info().name(), parent);
         this.mod = new MixinMod(info, this);
         this.libraryLoader = new LibraryLoader(this);
         this.modManager = modManager;
-        this.logger = modManager.getLogger("Mod/" + info.info().name());
+        this.logger = modManager.getLogger(getName());
         this.tracker = (ClassTracker) service.getClassTracker();
         this.jars = new JarRecord[files.length];
         for (int i = 0; i < files.length; i++) {
@@ -165,7 +165,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             JarEntry entry;
             while(iter.hasNext()) {
                 entry = iter.next();
-                if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().contains(".class")) {
+                if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().endsWith(".class")) {
                     continue;
                 }
                 try {
@@ -188,7 +188,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         ObjectArrayList<Class<? extends T>> list = new ObjectArrayList<>();
         while (iter.hasNext()) {
             entry = iter.next();
-            if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().contains(".class")) {
+            if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().endsWith(".class")) {
                 continue;
             }
             Class<?> clazz = classes.get(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'));

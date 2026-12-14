@@ -28,16 +28,16 @@ final class GameClassLoader extends URLClassLoader {
     private final ModManagerImpl modManager;
 
     public GameClassLoader(ModManagerImpl modManager, ClassLoader parent) {
-        super(loadGameURLs(), parent);
+        super("game", loadGameURLs(), parent);
         this.modManager = modManager;
     }
     
     @Override
-    protected Class<?> findClass(String name) throws ClassNotFoundException {
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         try {
-            return super.findClass(name);
+            return super.loadClass(name, resolve);
         } catch(ClassNotFoundException exception) {}
-        return modManager.loadClassByNameForGame(name, false);
+        return modManager.loadClassByNameForGame(name, resolve);
     }
 
 }
