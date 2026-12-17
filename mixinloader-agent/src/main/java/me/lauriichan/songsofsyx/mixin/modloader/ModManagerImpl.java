@@ -109,14 +109,10 @@ public final class ModManagerImpl extends ModManager {
         modTransformers.clear();
         DependencyGraph<MixinMod> graph = new DependencyGraph<>(mods);
         graph.printReport(logger);
-        if (graph.isCyclic()) {
-            // TODO: Open error dialog?
-            throw new IllegalStateException("Dependency graph is cyclic");
-        }
         ObjectList<MixinMod> sortedMods = graph.sorted();
         mods.clear();
         if (sortedMods.size() != mods.size()) {
-            loaders.removeIf(loader -> !sortedMods.contains(loader.mod()));
+            loaders.removeIf(loader -> sortedMods.contains(loader.mod()));
             for (ModClassLoader loader : loaders) {
                 try {
                     loader.close();

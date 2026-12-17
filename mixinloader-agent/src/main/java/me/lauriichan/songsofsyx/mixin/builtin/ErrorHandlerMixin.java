@@ -33,7 +33,7 @@ public abstract class ErrorHandlerMixin {
         args[4] = "https://github.com/Lauriichan/SyxMixinLoader/issues";
         StringWriter message = new StringWriter();
         if (exception instanceof Error) {
-            message.append("MixinLoader is installed! This could be related but doesn't have to be.");
+            message.append("MixinLoader is installed! This could be related but doesn't have to be.\n");
         } else {
             message.append("Looks like the MixinLoader might have caused an oopsie for another mod!\n");
         }

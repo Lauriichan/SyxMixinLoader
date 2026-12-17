@@ -141,49 +141,50 @@ public class DependencyGraph<M extends IMod> {
     public void printReport(final ILogger logger) {
         logger.info(" ____| Mod dependency resolution report");
         logger.info("/");
-        logger.info("| Resolved ({0}):", nodes.size());
+        logger.info("| Resolved ({}):", nodes.size());
         for (final Node<M> node : nodes.values()) {
             if (node.fileName() == null) {
-                logger.info("| - {0}", node.id());
+                logger.info("| - {}", node.id());
             } else {
-                logger.info("| - {0} ({1})", node.id(), node.fileName());
+                logger.info("| - {} ({})", node.id(), node.fileName());
             }
         }
-        logger.info("| Loadable ({0}):", loaded.size());
+        logger.info("|");
+        logger.info("| Loadable ({}):", loaded.size());
         for (final Node<M> node : loaded) {
             if (node.fileName() == null) {
-                logger.info("| - {0}", node.id());
+                logger.info("| - {}", node.id());
             } else {
-                logger.info("| - {0} ({1})", node.id(), node.fileName());
+                logger.info("| - {} ({})", node.id(), node.fileName());
             }
         }
         logger.info("|");
-        logger.info("| Cyclic: {0}", isCyclic ? "Yes" : "No");
+        logger.info("| Cyclic: {}", isCyclic ? "Yes" : "No");
         if (isCyclic) {
-            logger.info("| Cyclics ({0}):");
+            logger.info("| Cyclics ({}):", cyclic.size());
             for (final Node<M> node : cyclic) {
-                logger.info("| - {0} ({1})", node.id(), node.fileName());
+                logger.info("| - {} ({})", node.id(), node.fileName());
             }
         }
         logger.info("|");
-        logger.info("| Duplicates ({0}):", duplicate.size());
+        logger.info("| Duplicates ({}):", duplicate.size());
         for (final Node<M> node : duplicate) {
-            logger.info("| - {0} ({1})", node.id(), node.fileName());
+            logger.info("| - {} ({})", node.id(), node.fileName());
         }
         logger.info("|");
-        logger.info("| Unsatisfied ({0}):", unsatisfied.size());
+        logger.info("| Unsatisfied ({}):", unsatisfied.size());
         for (final Node<M> node : unsatisfied) {
-            logger.info("| - {0} ({1}):", node.id(), node.fileName());
+            logger.info("| - {} ({}):", node.id(), node.fileName());
             if (!node.unsatisfied.isEmpty()) {
-                logger.info("|   Missing ({0}):", node.unsatisfied.size());
+                logger.info("|   Missing ({}):", node.unsatisfied.size());
                 for (final Dependency dependency : node.unsatisfied) {
-                    logger.info("|   - {0}@{1}", dependency.id(), dependency.versionString());
+                    logger.info("|   - {}@{}", dependency.id(), dependency.versionString());
                 }
             }
             if (!node.versionMismatch.isEmpty()) {
-                logger.info("|   Version mismatch ({0}):", node.versionMismatch.size());
+                logger.info("|   Version mismatch ({}):", node.versionMismatch.size());
                 for (final Dependency dependency : node.versionMismatch) {
-                    logger.info("|   - {0}@{1} (found {2})", dependency.id(), dependency.versionString(),
+                    logger.info("|   - {}@{} (found {})", dependency.id(), dependency.versionString(),
                         nodes.get(dependency.id()).version());
                 }
             }

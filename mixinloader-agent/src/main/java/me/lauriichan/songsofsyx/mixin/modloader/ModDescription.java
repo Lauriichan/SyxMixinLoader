@@ -46,8 +46,8 @@ final class ModDescription implements IModDescription {
 
     ModDescription(ModFinder.Mod info) {
         this.name = info.info().name();
-        this.id = formatNameToId(name);
         this.author = info.info().author();
+        this.id = formatNameToId(author + '.' + name);
         this.version = parseVersion(info, info.info().version());
         this.dependencies = ObjectLists.emptyList();
         this.dependencyIds = ObjectSets.emptySet();
@@ -55,12 +55,12 @@ final class ModDescription implements IModDescription {
 
     ModDescription(ModFinder.Mod info, JsonObject object) {
         this.name = info.info().name();
-        this.id = expectNonEmpty(info, stringOfSupplied("id", object, () -> formatNameToId(name)), "Mod id can not be null or empty")
+        this.author = stringOfSupplied("author", object, () -> info.info().author());
+        this.id = expectNonEmpty(info, stringOfSupplied("id", object, () -> formatNameToId(author + '.' + name)), "Mod id can not be null or empty")
             .toLowerCase();
         if (!DependencyParser.ID_PATTERN.test(id)) {
             throw new ModDescriptionException(info, "Mod id '%s' is invalid, it has to comply with the pattern [a-z0-9_.]+".formatted(id));
         }
-        this.author = stringOfSupplied("author", object, () -> info.info().author());
         this.version = parseVersion(info,
             expectNonEmpty(info, stringOfSupplied("version", object, () -> info.info().version()), "Mod version can not be null or empty"));
 
@@ -204,14 +204,42 @@ final class ModDescription implements IModDescription {
         char ch;
         for (int i = 0; i < name.length(); i++) {
             ch = name.charAt(i);
-            if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_') {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.') {
                 builder.append(ch);
+                continue;
+            }
+            if (ch >= 'A' && ch <= 'Z') {
+                builder.append(Character.toLowerCase(ch));
+                continue;
+            }
+            if (ch == ',') {
+                builder.append("_and_");
+                if (i + 1 < name.length() && name.charAt(i + 1) == ' ') {
+                    i++;
+                }
+                continue;
+            }
+            if (ch == '&') {
+                builder.append("_and_");
+                if (i + 1 < name.length() && name.charAt(i + 1) == '&') {
+                    i++;
+                }
                 continue;
             }
             if (Character.isWhitespace(ch)) {
                 builder.append('_');
+                if (ch == ' ' && i + 3 < name.length() && name.charAt(i + 1) == '&' && name.charAt(i + 2) == '&' && name.charAt(i + 3) == ' ') {
+                    builder.append("and_");
+                    i += 3;
+                } else if (ch == ' ' && i + 2 < name.length() && name.charAt(i + 1) == '&' && name.charAt(i + 3) == ' ') {
+                    builder.append("and_");
+                    i += 2;
+                }
                 continue;
             }
+        }
+        if (builder.charAt(0) == '.') {
+            return builder.substring(1);
         }
         return builder.toString();
     }
