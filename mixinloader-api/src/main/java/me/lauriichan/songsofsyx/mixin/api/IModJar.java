@@ -9,9 +9,9 @@ import java.util.jar.Manifest;
  */
 public interface IModJar {
     
-    File file();
-    
     URL url();
+    
+    File file();
     
     Manifest manifest();
     

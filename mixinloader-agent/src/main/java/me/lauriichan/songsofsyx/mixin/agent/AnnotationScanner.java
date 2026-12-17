@@ -37,17 +37,9 @@ final class AnnotationScanner {
     private static boolean modExclude(List<AnnotationNode> annotations) {
         for (AnnotationNode annotation : annotations) {
             String modIdOrName = Annotations.getValue(annotation, "value");
-            SearchMode searchMode = Annotations.getValue(annotation, "searchMode", SearchMode.class, SearchMode.ANY);
+            SearchMode searchMode = Annotations.getValue(annotation, "searchMode", SearchMode.class, SearchMode.ID);
             ModState state = Annotations.getValue(annotation, "state", ModState.class, ModState.LOADED);
-            if ((state == ModState.LOADED) != switch (searchMode) {
-            default:
-            case ANY:
-                yield MOD_MANAGER.isAnyModActive(modIdOrName);
-            case ID:
-                yield MOD_MANAGER.isModIdActive(modIdOrName);
-            case NAME:
-                yield MOD_MANAGER.isModNameActive(modIdOrName);
-            }) {
+            if ((state == ModState.LOADED) != MOD_MANAGER.isModActive(modIdOrName, searchMode)) {
                 return true;
             }
         }

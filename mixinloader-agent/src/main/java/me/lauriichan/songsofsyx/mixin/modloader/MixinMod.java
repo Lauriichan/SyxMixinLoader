@@ -4,86 +4,95 @@ import java.nio.file.Path;
 
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 
+import it.unimi.dsi.fastutil.objects.ObjectList;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IMod;
+import me.lauriichan.songsofsyx.mixin.api.IModDescription.Dependency;
+import me.lauriichan.songsofsyx.mixin.api.IModGameInfo;
 
 final class MixinMod implements IMixinConfigSource, IMod {
+    
+    static record GameInfo(ModFinder.Mod mod) implements IModGameInfo {
 
-    private final ModFinder.Mod mod;
+        @Override
+        public String loadId() {
+            return mod.id();
+        }
+
+        @Override
+        public String description() {
+            return mod.info().description();
+        }
+
+        @Override
+        public String info() {
+            return mod.info().info();
+        }
+
+        @Override
+        public int targetedGameVersion() {
+            return mod.info().targetedGameVersion();
+        }
+
+        @Override
+        public int textureCacheSize() {
+            return mod.info().textureCacheSize();
+        }
+        
+    }
+
     private final ModClassLoader loader;
+    
+    private final GameInfo gameInfo;
+    private ModDescription description;
 
-    public MixinMod(ModFinder.Mod info, ModClassLoader loader) {
-        this.mod = info;
+    MixinMod(ModFinder.Mod info, ModClassLoader loader, ModDescription description) {
         this.loader = loader;
+        this.gameInfo = new GameInfo(info);
+        this.description = description;
     }
 
     ModFinder.Mod mod() {
-        return mod;
+        return gameInfo.mod();
     }
 
     @Override
     public String getId() {
-        return mod.id();
+        return description.id();
     }
 
     @Override
     public String getDescription() {
-        return mod.info().description();
+        return gameInfo.description();
     }
 
     @Override
-    public String id() {
-        return mod.id();
+    public GameInfo gameInfo() {
+        return gameInfo;
     }
 
     @Override
-    public String name() {
-        return mod.info().name();
-    }
-
-    @Override
-    public String description() {
-        return mod.info().description();
-    }
-
-    @Override
-    public String version() {
-        return mod.info().version();
-    }
-
-    @Override
-    public String author() {
-        return mod.info().author();
-    }
-
-    @Override
-    public String info() {
-        return mod.info().info();
-    }
-
-    @Override
-    public int targetedGameVersion() {
-        return mod.info().targetedGameVersion();
-    }
-
-    @Override
-    public int textureCacheSize() {
-        return mod.info().textureCacheSize();
+    public ModDescription description() {
+        return description;
     }
 
     @Override
     public Path directory() {
-        return mod.directory();
+        return gameInfo.mod().directory();
     }
 
     @Override
     public Path versionDirectory() {
-        return mod.versionDirectory();
+        return gameInfo.mod().versionDirectory();
     }
 
     @Override
     public ModClassLoader loader() {
         return loader;
+    }
+
+    final void updateDescription(String modId, ObjectList<Dependency> dependencies) {
+        description = description.modified(modId, dependencies);
     }
 
 }

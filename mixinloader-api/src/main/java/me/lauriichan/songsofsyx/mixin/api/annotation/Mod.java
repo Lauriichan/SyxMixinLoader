@@ -18,13 +18,14 @@ public @interface Mod {
         
         ANY,
         ID,
+        LOAD_ID, // The id the game used to load the mod
         NAME;
         
     }
     
     String value();
     
-    SearchMode searchMode() default SearchMode.ANY;
+    SearchMode searchMode() default SearchMode.ID;
     
     ModState state() default ModState.LOADED;
 

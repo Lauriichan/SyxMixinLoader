@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -23,6 +24,9 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.logging.ILogger;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
@@ -100,17 +104,18 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
 
     private final JarRecord[] jars;
 
-    private final MixinMod mod;
     private final LibraryLoader libraryLoader;
 
     private final ILogger logger;
     private final ClassTracker tracker;
     private final ModManagerImpl modManager;
+    
+    private final MixinMod mod;
 
     private ModClassLoader(final ModManagerImpl modManager, final MixinService service, final ModFinder.Mod info, final ClassLoader parent,
         final URL[] urls, final File[] files) {
         super("Mod/" + info.info().name(), parent);
-        this.mod = new MixinMod(info, this);
+
         this.libraryLoader = new LibraryLoader(this);
         this.modManager = modManager;
         this.logger = modManager.getLogger(getName());
@@ -131,6 +136,18 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
                 logger.error("Failed to access mod jar file '%s', ignoring.".formatted(files[i].getAbsolutePath()), e);
             }
         }
+        ModDescription description = null;
+        try (InputStream inputStream = getResourceAsStream("META-INF/mixinmod.json")) {
+            if (inputStream != null) {
+                try (InputStreamReader reader = new InputStreamReader(inputStream)) {
+                    JsonElement element = JsonParser.parseReader(reader);
+                    if (element.isJsonObject()) {
+                        description = new ModDescription(info, element.getAsJsonObject());
+                    }
+                }
+            }
+        } catch (IOException _ignore) {}
+        this.mod = new MixinMod(info, this, description == null ? new ModDescription(info) : description);
     }
 
     @Override
@@ -155,7 +172,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         }
         return null;
     }
-    
+
     public void fullyLoad() {
         if (!fullyLoaded.compareAndSet(false, true)) {
             return;
@@ -163,14 +180,15 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         for (JarRecord jar : jars) {
             Iterator<JarEntry> iter = jar.jar().stream().iterator();
             JarEntry entry;
-            while(iter.hasNext()) {
+            while (iter.hasNext()) {
                 entry = iter.next();
                 if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().endsWith(".class")) {
                     continue;
                 }
                 try {
                     Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), false, this);
-                } catch (ClassNotFoundException _ignore) {}
+                } catch (ClassNotFoundException _ignore) {
+                }
             }
         }
     }

@@ -1,10 +1,44 @@
 package me.lauriichan.songsofsyx.mixin.api;
 
+import java.util.Optional;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.logging.ILogger;
 
+import me.lauriichan.songsofsyx.mixin.api.annotation.Mod.SearchMode;
+
 public abstract class ModManager {
+    
+    private static final BiPredicate<String, IMod> SEARCH_ID = (id, mod) -> mod.description().id().equals(id);
+    private static final BiPredicate<String, IMod> SEARCH_LOAD_ID = (id, mod) -> mod.gameInfo().loadId().equals(id);
+    private static final BiPredicate<String, IMod> SEARCH_NAME = (id, mod) -> mod.description().name().equals(id);
+    private static final BiPredicate<String, IMod> SEARCH_ANY = SEARCH_ID.or(SEARCH_LOAD_ID).or(SEARCH_NAME);
+    
+    @SuppressWarnings("unchecked")
+    private static final BiPredicate<String, IMod>[] SEARCH_MODES = new BiPredicate[] {
+        SEARCH_ANY,
+        SEARCH_ID,
+        SEARCH_LOAD_ID,
+        SEARCH_NAME
+    };
+    
+    private static record ModPredicate(String id, BiPredicate<String, IMod> predicate) implements Predicate<IMod> {
+        
+        @Override
+        public boolean test(IMod mod) {
+            return predicate.test(id, mod);
+        }
+        
+    }
+    
+    private static Predicate<IMod> searchPredicate(String id, SearchMode mode) {
+        if (mode == null) {
+            return searchPredicate(id, SearchMode.ID);
+        }
+        return new ModPredicate(id, SEARCH_MODES[mode.ordinal()]);
+    }
 
     private static ModManager modManager;
 
@@ -28,28 +62,20 @@ public abstract class ModManager {
      */
     public abstract ILogger getLogger(String name);
 
-    public boolean isModIdActive(String modId) {
-        return mods().anyMatch(mod -> mod.name().equals(modId));
+    public boolean isModActive(String modId) {
+        return isModActive(modId, SearchMode.ID);
     }
 
-    public boolean isModNameActive(String modName) {
-        return mods().anyMatch(mod -> mod.name().equals(modName));
+    public boolean isModActive(String modId, SearchMode searchMode) {
+        return mods().anyMatch(searchPredicate(modId, searchMode));
     }
-
-    public boolean isAnyModActive(String modIdOrName) {
-        return mods().anyMatch(mod -> mod.id().equals(modIdOrName) || mod.name().equals(modIdOrName));
+    
+    public Optional<? extends IMod> findMod(String modId) {
+        return findMod(modId);
     }
-
-    public IMod findModById(String modId) {
-        return mods().filter(mod -> mod.id().equals(modId)).findFirst().orElse(null);
-    }
-
-    public IMod findModByName(String modName) {
-        return mods().filter(mod -> mod.name().equals(modName)).findFirst().orElse(null);
-    }
-
-    public IMod findModByAny(String modIdOrName) {
-        return mods().filter(mod -> mod.id().equals(modIdOrName) || mod.name().equals(modIdOrName)).findFirst().orElse(null);
+    
+    public Optional<? extends IMod> findMod(String modId, SearchMode searchMode) {
+        return mods().filter(searchPredicate(modId, searchMode)).findFirst();
     }
 
     /**

@@ -61,7 +61,7 @@ public abstract class ScriptLoadMixin {
                     }
                 }
                 loader.logger()
-                    .info("Loaded %s script(s) from jar '%s' of mod '%s'".formatted(loadedScripts.size(), fileName, loader.mod().name()));
+                    .info("Loaded %s script(s) from jar '%s' of mod '%s'".formatted(loadedScripts.size(), fileName, loader.mod().description().name()));
                 cache.put(fileName, new ArrayList<>(loadedScripts.toArray(ScriptLoad[]::new)));
             });
             impl.logger().info("Loaded a total of %s script(s) from %s mod jar(s)".formatted(allLoadedScripts.size(), cache.size()));

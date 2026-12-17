@@ -7,11 +7,11 @@ public class ModLoadException extends ModRuntimeException {
     private static final long serialVersionUID = -466602109949725614L;
 
     public ModLoadException(IModLoader loader, String message) {
-        super(generate(loader.mod().id(), loader.mod().directory(), message));
+        super(generate(loader.mod().description().name(), loader.mod().directory(), message));
     }
 
     public ModLoadException(IModLoader loader, String message, Throwable cause) {
-        super(generate(loader.mod().id(), loader.mod().directory(), message), cause);
+        super(generate(loader.mod().description().name(), loader.mod().directory(), message), cause);
     }
 
 }

@@ -37,14 +37,15 @@ public abstract class ErrorHandlerMixin {
         } else {
             message.append("Looks like the MixinLoader might have caused an oopsie for another mod!\n");
         }
-        if (!ModManager.get().isModNameActive("GameAccessWidener")) {
+        if (!ModManager.get().isModActive("lauriichan.gameaccesswidener")) {
             message.append("Try to install GameAccessWidener, that should help with mod compatibility.\n");
         }
         ObjectArraySet<IMod> mods = possibleCausers(exception);
         if (!mods.isEmpty()) {
             message.append("Mods contained within error:\n");
             for (IMod cause : mods) {
-                message.append("- ").append(cause.name()).append(" (").append(cause.version()).append(") by ").append(cause.author()).append('\n');
+                message.append("- ").append(cause.description().name()).append(" (").append(cause.description().version().toString())
+                    .append(") by ").append(cause.description().author()).append('\n');
             }
         }
         message.append('\n');
@@ -53,7 +54,7 @@ public abstract class ErrorHandlerMixin {
         }
         args[3] = message.toString();
     }
-    
+
     private static ObjectArraySet<IMod> possibleCausers(Throwable throwable) {
         var trace = throwable.getStackTrace();
         ObjectArraySet<IMod> mods = new ObjectArraySet<>();
@@ -63,7 +64,8 @@ public abstract class ErrorHandlerMixin {
                 if (cls.getClassLoader() instanceof IModLoader loader) {
                     mods.add(loader.mod());
                 }
-            } catch (ClassNotFoundException _ignore) {}
+            } catch (ClassNotFoundException _ignore) {
+            }
         }
         return mods;
     }
