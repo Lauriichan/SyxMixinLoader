@@ -264,11 +264,13 @@ public final class SteamApi implements AutoCloseable {
                     }
                     iter.remove();
                     if (failed.getValue() == 0) {
-                        callback.complete();
-                        continue;
+                        if (api.SteamAPI_ISteamUtils_GetAPICallResult(steamUtils, callback.handle(), callback.structure(), callback.structure().size(), callback.structure().id(), failed) && failed.getValue() == 0) {
+                            callback.complete();
+                            continue;
+                        }
                     }
                     callback.future().completeExceptionally(new SteamException("Callback failed (%s)".formatted(
-                        SteamCallbackResult.byCode(api.SteamAPI_ISteamUtils_GetAPICallFailureReasion(steamUtils, callback.handle())))));
+                        SteamCallbackResult.byCode(api.SteamAPI_ISteamUtils_GetAPICallFailureReason(steamUtils, callback.handle())))));
                 }
             }
         } catch (IllegalStateException _ignore) {

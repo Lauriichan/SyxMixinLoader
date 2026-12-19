@@ -180,6 +180,6 @@ interface ISteamNativeApi extends Library {
      * 
      * @return callFailureReason
      */
-    int SteamAPI_ISteamUtils_GetAPICallFailureReasion(Pointer steamUtils, long steamCallHandle);
+    int SteamAPI_ISteamUtils_GetAPICallFailureReason(Pointer steamUtils, long steamCallHandle);
     
 }
