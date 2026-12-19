@@ -1,0 +1,493 @@
+/*
+ * Copyright 2026 Lauriichan Licensed under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0 Unless required by applicable law
+ * or agreed to in writing, software distributed under the License is
+ * distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+package me.lauriichan.maven.mixinloader;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.math.BigInteger;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.versioning.ComparableVersion;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecution;
+import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
+import org.apache.maven.plugins.annotations.Mojo;
+import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.plugins.annotations.ResolutionScope;
+import org.apache.maven.project.MavenProject;
+import org.codehaus.plexus.util.FileUtils;
+
+import me.lauriichan.maven.mixinloader.steam.SteamApi;
+import me.lauriichan.maven.mixinloader.steam.SteamApi.SteamException;
+import me.lauriichan.maven.mixinloader.steam.SteamApi.WorkshopItemCreationResult;
+import me.lauriichan.maven.mixinloader.steam.SteamApi.WorkshopItemUpdateResult;
+import me.lauriichan.maven.mixinloader.steam.SteamApi.WorkshopUpdate;
+import me.lauriichan.maven.mixinloader.steam.SteamErrorResult;
+import me.lauriichan.maven.mixinloader.steam.SteamNative;
+
+@Mojo(name = "game-deploy", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true, requiresDependencyResolution = ResolutionScope.COMPILE)
+public class GameDeployMojo extends AbstractMojo {
+
+    private static final long STEAM_APP_ID = 1162750L;
+
+    public static class GameVersion {
+
+        @Parameter(name = "major", defaultValue = "71", required = false)
+        public int major = 71;
+        @Parameter(name = "minor", defaultValue = "-1", required = false)
+        public int minor = -1;
+
+        @Parameter(defaultValue = "false", required = false)
+        public boolean includeMinor = false;
+
+        @Parameter(name = "gameJar", required = false)
+        public File gameJarFile;
+
+        @Parameter(defaultValue = "false", required = false)
+        public boolean extractVersionFromGame = false;
+
+        @Parameter(name = "detectFromSteam", defaultValue = "false", required = false)
+        public boolean detectFromSteam = false;
+
+    }
+
+    public static class SteamInfo {
+
+        @Parameter(name = "fileId", defaultValue = "0", required = false)
+        public BigInteger fileId = BigInteger.ZERO;
+
+        @Parameter(name = "username", required = true)
+        public String userName;
+
+        @Parameter(property = "gamedeploy.generate-new-id", defaultValue = "false", required = true)
+        public boolean generateNewId = false;
+
+    }
+
+    @Parameter(defaultValue = "${mojoExecution}", required = true, readonly = true)
+    private MojoExecution execution;
+
+    @Parameter(defaultValue = "${project}", required = true, readonly = true)
+    private MavenProject project;
+
+    @Parameter(defaultValue = "${reactorProjects}", required = true, readonly = true)
+    private List<MavenProject> reactorProjects;
+
+    @Parameter(required = false)
+    private File gameDirectory;
+
+    @Parameter(defaultValue = "${project.build.directory}/dist", required = true)
+    private File distributionDirectory;
+
+    @Parameter(defaultValue = "${project.build.directory}/songsofsyx", required = true)
+    private File gamePropertiesDirectory;
+
+    @Parameter(defaultValue = "${project.build.directory}/steamPublish", required = true)
+    private File steamPublishDirectory;
+
+    @Parameter(name = "gameVersion")
+    private GameVersion gameVersion = new GameVersion();
+
+    @Parameter(name = "steam")
+    private SteamInfo steamInfo = new SteamInfo();
+
+    @Parameter(name = "modName", defaultValue = "${project.name}", required = true)
+    private String modName;
+
+    @Parameter(name = "versionizedLibraries", defaultValue = "true", required = true)
+    private boolean versionizedLibraries = true;
+
+    @Parameter(name = "distributeJar", defaultValue = "true", required = true)
+    private boolean includeJarInDistribution = true;
+    @Parameter(name = "distributeLibraries", defaultValue = "true", required = true)
+    private boolean includeLibraries = true;
+
+    @Parameter(name = "generateLibraryLoadingJar", defaultValue = "false", required = true)
+    private boolean generateLibraryLoadingJar = false;
+
+    @Parameter(property = "gamedeploy.build.skip")
+    private boolean skipBuild = false;
+    @Parameter(property = "gamedeploy.deploy.skip")
+    private boolean skipDeploy = false;
+    @Parameter(property = "gamedeploy.publish.skip")
+    private boolean skipPublish = true;
+
+    private WeakReference<SteamApi> apiRef;
+
+    @Override
+    public void execute() throws MojoExecutionException, MojoFailureException {
+        project.setContextValue("SyxGameDeploy_DistributeJar", includeJarInDistribution);
+        project.setContextValue("SyxGameDeploy_DistributeLibraries", includeLibraries);
+        if (!isLastWithThisMojo()) {
+            return;
+        }
+        try (SteamNative steamNative = new SteamNative()) {
+            execute0(steamNative);
+        }
+    }
+
+    private boolean steamAvailable(SteamNative steamNative) {
+        return steamApi(steamNative) != null;
+    }
+
+    private SteamApi steamApi(SteamNative steamNative) {
+        if (apiRef != null) {
+            SteamApi api = apiRef.get();
+            if (api != null) {
+                return api;
+            }
+        }
+        if (!steamNative.isOpen()) {
+            return null;
+        }
+        try {
+            SteamApi api = steamNative.newApi(STEAM_APP_ID);
+            apiRef = new WeakReference<>(api);
+            return api;
+        } catch (SteamException exp) {
+            getLog().error("Failed to initialize SteamAPI", exp);
+            steamNative.close();
+            return null;
+        }
+    }
+
+    private void execute0(SteamNative steamNative) throws MojoExecutionException, MojoFailureException {
+        if (skipBuild) {
+            getLog().info("Skipping the mod distribution build process.");
+            if (!skipDeploy) {
+                getLog().warn("Build is skipped while deploy isn't, can't deploy without build.");
+            }
+            return;
+        }
+
+        if ((gameDirectory == null || !gameDirectory.isDirectory()) && !skipDeploy) {
+            skipDeploy = true;
+            getLog().warn("Deploy will be skipped as the Game Directory is not set or doesn't exist.");
+        }
+
+        if (!gamePropertiesDirectory.isDirectory()) {
+            throw new MojoFailureException("Can not build or deploy game without existence of the Game Properties Directory.");
+        }
+
+        if (distributionDirectory.exists()) {
+            try {
+                FileUtils.cleanDirectory(distributionDirectory);
+            } catch (IOException e) {
+                throw new MojoFailureException("Failed to clear Distribution Directory.", e);
+            }
+        } else {
+            distributionDirectory.mkdirs();
+        }
+
+        int major = -1, minor = -1;
+        if (gameVersion.detectFromSteam && steamAvailable(steamNative)) {
+            SteamApi api = steamApi(steamNative);
+            String installPath = api.appInstallDir().orElse(null);
+            if (installPath != null) {
+                File gameJar = new File(installPath, "SongsOfSyx.jar");
+                if (gameJar.isFile()) {
+                    try {
+                        long version = loadFromJar(gameJar);
+                        if (version != 0) {
+                            major = (int) ((version >> 32) & 0xFFFFFFFF);
+                            minor = (int) (version & 0xFFFFFFFF);
+                        }
+                    } catch (Throwable thrw) {
+                        getLog().error(
+                            "Failed to extract version from Steam game jar, falling back to provided game jar or provided version", thrw);
+                    }
+                }
+            }
+        }
+        if (major == -1 && gameVersion.extractVersionFromGame) {
+            File gameJar = gameVersion.gameJarFile;
+            if (gameJar != null && gameJar.isFile()) {
+                try {
+                    long version = loadFromJar(gameJar);
+                    if (version != 0) {
+                        major = (int) ((version >> 32) & 0xFFFFFFFF);
+                        minor = (int) (version & 0xFFFFFFFF);
+                    }
+                } catch (Throwable thrw) {
+                    getLog().error("Failed to extract version from game jar, falling back to provided major and minor version.", thrw);
+                }
+            } else {
+                getLog().error("Game jar doesn't exist, falling back to provided version.");
+            }
+        }
+        boolean includeMinor = gameVersion.includeMinor;
+        if (major == -1) {
+            major = gameVersion.major;
+            minor = gameVersion.minor;
+            if (major < 1) {
+                throw new MojoFailureException("Game major version has to be positive.");
+            }
+            if (includeMinor) {
+                if (minor < 1) {
+                    getLog().warn("Won't use minor version as it is not positive");
+                    includeMinor = false;
+                } else if (major < 71 && minor < 81) {
+                    getLog().warn("Can not use minor version matching for version %s.%s as support for it was only added in 71.81");
+                    includeMinor = false;
+                }
+            }
+        }
+
+        File versionFolder = new File(distributionDirectory, includeMinor ? "V%s_%s".formatted(major, minor) : "V%s".formatted(major));
+        File librariesFolder = new File(versionizedLibraries ? versionFolder : distributionDirectory, "libraries");
+        File scriptFolder = new File(versionFolder, "script");
+
+        File srcFile, targetFile;
+        HashMap<String, Artifact> map = new HashMap<>();
+        for (MavenProject project : reactorProjects) {
+            if (!"jar".equals(project.getPackaging())) {
+                continue;
+            }
+            Object ctxValue = project.getContextValue("SyxGameDeploy_DistributeJar");
+            if (ctxValue == null || !(ctxValue instanceof Boolean ctxBool1) || !ctxBool1) {
+                continue;
+            }
+
+            srcFile = project.getFile();
+            targetFile = new File(scriptFolder, srcFile.getName());
+            try {
+                FileUtils.copyFile(srcFile, targetFile);
+                getLog().info("Installing artifact jar '%s'".formatted(project.getId()));
+            } catch (IOException e) {
+                getLog().error("Failed to copy artifact jar '%s' to '%s'".formatted(srcFile.getPath(), targetFile.getPath()), e);
+                continue;
+            }
+            ctxValue = project.getContextValue("SyxGameDeploy_DistributeLibraries");
+            if (ctxValue != null && (ctxValue instanceof Boolean ctxBool2) && ctxBool2) {
+                Set<Artifact> artifacts = project.getArtifacts();
+                if (artifacts != null && !artifacts.isEmpty()) {
+                    String key;
+                    for (Artifact artifact : artifacts) {
+                        if (!"jar".equals(artifact.getType())) {
+                            continue;
+                        }
+                        key = artifact.getGroupId() + ":" + artifact.getArtifactId();
+                        Artifact otherArtifact = map.get(key);
+                        if (otherArtifact != null) {
+                            ComparableVersion current = new ComparableVersion(artifact.getVersion()),
+                                other = new ComparableVersion(otherArtifact.getVersion());
+                            if (current.compareTo(other) <= 0) {
+                                continue;
+                            }
+                            getLog().info("Overwriting library '%s' as project '%s' requires a higher version than %s"
+                                .formatted(artifact.getId(), project.getId(), otherArtifact.getVersion()));
+                        } else {
+                            getLog().info("Adding library '%s' for project '%s'".formatted(artifact.getId(), project.getId()));
+                        }
+                        map.put(key, artifact);
+                    }
+                }
+            }
+        }
+        try {
+            FileUtils.copyDirectory(gamePropertiesDirectory, distributionDirectory);
+        } catch (IOException e) {
+            throw new MojoFailureException("Failed to copy game property files from '%s' into distribution directory '%s'"
+                .formatted(gamePropertiesDirectory.getPath(), distributionDirectory.getPath()));
+        }
+
+        if (!map.isEmpty()) {
+            for (Artifact libraryArtifact : map.values()) {
+                srcFile = libraryArtifact.getFile();
+                targetFile = new File(librariesFolder, srcFile.getName());
+                getLog().info("Installing library jar '%s'".formatted(libraryArtifact.getId()));
+                try {
+                    FileUtils.copyFile(srcFile, targetFile);
+                } catch (IOException e) {
+                    getLog().error("Failed to copy library jar '%s' to '%s'".formatted(srcFile.getPath(), targetFile.getPath()), e);
+                }
+            }
+        }
+
+        steamPublish(steamNative);
+        gameDeploy();
+    }
+
+    private void gameDeploy() throws MojoFailureException {
+        if (skipDeploy) {
+            getLog().info("Skipping the mod distribution to game deploy process.");
+            return;
+        }
+        File modDirectory = new File(gameDirectory, "mods/" + modName);
+        if (!modDirectory.exists()) {
+            modDirectory.mkdirs();
+        } else {
+            try {
+                FileUtils.cleanDirectory(modDirectory);
+            } catch (IOException e) {
+                throw new MojoFailureException("Failed to clean deployed mod directory '%s'".formatted(modDirectory.getPath()));
+            }
+        }
+        try {
+            FileUtils.copyDirectory(distributionDirectory, modDirectory);
+            getLog().info("Deployed mod distribution to game '%s'".formatted(modDirectory.getPath()));
+        } catch (IOException e) {
+            throw new MojoFailureException(
+                "Failed to deploy mod directory from '%s' to '%s'".formatted(distributionDirectory.getPath(), modDirectory.getPath()));
+        }
+    }
+
+    private void steamPublish(SteamNative steamNative) throws MojoFailureException {
+        Path fileIdPath = project.getBasedir().toPath().resolve("PublishedFileId.txt");
+        long fileId = steamInfo.fileId.longValue();
+        boolean writeFileId = true;
+        if (fileId == 0 && Files.exists(fileIdPath)) {
+            writeFileId = false;
+            try {
+                fileId = Long.parseUnsignedLong(Files.readString(project.getBasedir().toPath().resolve("PublishedFileId.txt")));
+            } catch (RuntimeException | IOException exp) {
+                getLog().warn("Failed to read file id from file '%s'".formatted(fileIdPath.toString()), exp);
+            }
+        }
+        if (fileId != 0 && writeFileId) {
+            try {
+                Files.writeString(fileIdPath, Long.toUnsignedString(fileId), StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING);
+            } catch (IOException exp) {
+                getLog().warn("Failed to write provided file id to file '%s'".formatted(fileIdPath.toString()), exp);
+            }
+        }
+        Path distIdPath = distributionDirectory.toPath().resolve("PublishedFileId.txt");
+        if (Files.exists(fileIdPath)) {
+            try {
+                Files.copy(fileIdPath, distIdPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException exp) {
+                throw new MojoFailureException("Failed to copy workshop id file from '%s' to distribution directory at '%s'"
+                    .formatted(fileIdPath.toString(), distIdPath.toString()), exp);
+            }
+        }
+
+        if (skipPublish) {
+            getLog().info("Skipping the mod distribution to steam publish process.");
+            return;
+        }
+        SteamApi api = steamApi(steamNative);
+        if (api == null) {
+            getLog().warn("Skipping the mod distribution to steam publish process as Steam API is unavailable");
+            return;
+        }
+        boolean needsTitle = false;
+        if (fileId == 0) {
+            if (!steamInfo.generateNewId) {
+                getLog().error(
+                    "Couldn't publish to steam as no workshop file id was given and a new id was not generated as mixinloader.gamedeploy.generate-new-id is false");
+                return;
+            }
+            needsTitle = true;
+            WorkshopItemCreationResult result = api.createWorkshopItem().join();
+            if (result.result() != SteamErrorResult.OK) {
+                getLog().error("Failed to create new workshop item (%s)".formatted(result.result()));
+                return;
+            }
+            fileId = result.fileId();
+            getLog().info("New workshop item created with id %s".formatted(Long.toUnsignedString(fileId)));
+            if (result.needsToAcceptLegalAgreement()) {
+                getLog().warn(
+                    "You need to access the Legal Agreement of the Workshop in your Steam client in order to have the Workshop Item be visible to other on Steam.");
+            }
+            try {
+                Files.writeString(fileIdPath, Long.toUnsignedString(fileId), StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING);
+            } catch (IOException exp) {
+                throw new MojoFailureException(
+                    "Failed to write created file id %s to file '%s'\nPlease manually create the file or provide the id in the pom."
+                        .formatted(fileId, fileIdPath.toString()),
+                    exp);
+            }
+            try {
+                Files.copy(fileIdPath, distIdPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException exp) {
+                throw new MojoFailureException(
+                    "Failed to copy workshop id file from '%s' to distribution directory at '%s'\nPlease set title on workshop manually."
+                        .formatted(fileIdPath.toString(), distIdPath.toString()),
+                    exp);
+            }
+        }
+        String uFileId = Long.toUnsignedString(fileId);
+        WorkshopUpdate update = needsTitle ? api.updateWorkshopItem(fileId, distributionDirectory.toPath())
+            : api.updateWorkshopItem(fileId, modName, distributionDirectory.toPath());
+        double lastComplete = 0d;
+        getLog().info("Uploading update for %s to workshop... 0%".formatted(uFileId));
+        while (!update.isDone()) {
+            update.updateProgress();
+            if (update.completion() - lastComplete >= 0.1d) {
+                lastComplete = update.completion();
+                getLog().info("Uploading update for %s to workshop... %s".formatted(uFileId,
+                    String.format(Locale.US, "%.1f%%", lastComplete * 100d)));
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException _ignore) {
+            }
+        }
+        WorkshopItemUpdateResult result = update.future().join();
+        if (result.result() != SteamErrorResult.OK) {
+            getLog().error("Failed to update workshop item %s (%s)".formatted(uFileId, result.result()));
+        } else {
+            getLog().info("Successfully updated workshop item %s".formatted(uFileId));
+        }
+    }
+
+    private long loadFromJar(File file) throws Throwable {
+        if (file == null || !file.isFile()) {
+            return 0L;
+        }
+        try (URLClassLoader urlLoader = new URLClassLoader(new URL[] {
+            file.toURI().toURL()
+        })) {
+            Class<?> clz = urlLoader.loadClass("game.VERSION");
+            long version = 0L;
+            version = (int) clz.getDeclaredField("VERSION_MAJOR").get(null);
+            version = (version << 32) | (int) clz.getDeclaredField("VERSION_MINOR").get(null);
+            return version;
+        }
+    }
+
+    private boolean isLastWithThisMojo() {
+        if (reactorProjects.size() == 1) {
+            return true;
+        }
+        int indexOfLastMojo = -1;
+        String pluginKey = execution.getPlugin().getKey();
+        String goal = execution.getGoal();
+        Plugin plugin;
+        for (int i = 0; i < reactorProjects.size(); i++) {
+            plugin = reactorProjects.get(i).getPlugin(pluginKey);
+            if (plugin == null) {
+                continue;
+            }
+            if (plugin.getExecutions().stream().anyMatch(exe -> exe.getGoals().contains(goal))) {
+                indexOfLastMojo = i;
+            }
+        }
+        return reactorProjects.indexOf(project) == indexOfLastMojo;
+    }
+
+}
