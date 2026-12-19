@@ -133,7 +133,7 @@ public final class SteamApi implements AutoCloseable {
     private final Thread apiThread;
     private final ObjectSet<Callback<?>> callbacks = ObjectSets.synchronize(new ObjectArraySet<>());
 
-    private volatile boolean initialized, callbackRunning;
+    private volatile boolean initialized;
 
     SteamApi(SteamNative steamNative, ISteamNativeApi api, long appId) throws SteamException {
         this.steamNative = steamNative;
@@ -234,9 +234,6 @@ public final class SteamApi implements AutoCloseable {
     private <S extends SteamStructure> CompletableFuture<S> callback(ICallbackFunc call, Supplier<S> supplier) {
         CompletableFuture<S> future = new CompletableFuture<>();
         try {
-            if (!callbackRunning) {
-                throw new IllegalStateException("Callbacks are not processed");
-            }
             callbacks.add(new Callback<>(future, supplier.get(), call.create(api())));
         } catch (RuntimeException ise) {
             future.completeExceptionally(ise);
@@ -247,7 +244,6 @@ public final class SteamApi implements AutoCloseable {
 
     private void runCallbacks() {
         ByteByReference failed = new ByteByReference();
-        callbackRunning = true;
         try {
             while (initialized && !Thread.interrupted()) {
                 if (callbacks.isEmpty()) {
@@ -274,8 +270,6 @@ public final class SteamApi implements AutoCloseable {
                 }
             }
         } catch (IllegalStateException _ignore) {
-        } finally {
-            callbackRunning = false;
         }
         for (Callback<?> callback : callbacks) {
             callback.future().completeExceptionally(new IllegalStateException("SteamAPI closed"));
@@ -285,11 +279,13 @@ public final class SteamApi implements AutoCloseable {
 
     @Override
     public void close() {
-        if (!initialized) {
-            return;
+        synchronized(steamNative.lock) {
+            if (!initialized) {
+                return;
+            }
+            initialized = false;
+            apiRef.clear();
         }
-        initialized = false;
-        apiRef.clear();
         steamNative.apiClosed();
     }
 

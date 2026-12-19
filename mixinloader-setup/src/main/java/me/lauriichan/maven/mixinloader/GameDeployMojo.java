@@ -431,8 +431,8 @@ public class GameDeployMojo extends AbstractMojo {
             }
         }
         String uFileId = Long.toUnsignedString(fileId);
-        WorkshopUpdate update = needsTitle ? api.updateWorkshopItem(fileId, distributionDirectory.toPath())
-            : api.updateWorkshopItem(fileId, modName, distributionDirectory.toPath());
+        WorkshopUpdate update = needsTitle ? api.updateWorkshopItem(fileId, modName, distributionDirectory.toPath())
+            : api.updateWorkshopItem(fileId, distributionDirectory.toPath());
         double lastComplete = 0d;
         getLog().info("Uploading update for %s to workshop... 0%%".formatted(uFileId));
         while (!update.isDone()) {
