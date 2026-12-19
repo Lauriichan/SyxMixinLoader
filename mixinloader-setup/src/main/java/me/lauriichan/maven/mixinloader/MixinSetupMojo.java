@@ -77,11 +77,13 @@ public class MixinSetupMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
+            getLog().info("Skipping creation of mixinmod.json");
             if (gameSkip) {
+                getLog().info("Skipping creation of _Info.txt");
                 return;
             }
             ensureCreated();
-            GameSetupMojo.doGameSetup(project, mod, gameOutputDir);
+            GameSetupMojo.doGameSetup(project, mod, gameOutputDir, getLog());
             return;
         }
         ensureCreated();
@@ -164,6 +166,7 @@ public class MixinSetupMojo extends AbstractMojo {
             } else {
                 id = (project.getGroupId() + '.' + project.getArtifactId()).replace('-', '_');
             }
+            getLog().info("No MixinMod id set, using '%s' instead".formatted(id));
         }
         
         JsonObject object = new JsonObject();
@@ -191,12 +194,15 @@ public class MixinSetupMojo extends AbstractMojo {
         writer.setPretty(true);
         try {
             writer.toFile(object, file);
+            getLog().info("Created mixinmod.json in '%s'".formatted(jsonOutputDir.getPath()));
         } catch (IOException e) {
             throw new MojoExecutionException("Failed to write mixinmod.json", e);
         }
         
         if (!gameSkip) {
-            GameSetupMojo.doGameSetup(project, mod, gameOutputDir);
+            GameSetupMojo.doGameSetup(project, mod, gameOutputDir, getLog());
+        } else {
+            getLog().info("Skipping creation of _Info.txt");
         }
     }
 

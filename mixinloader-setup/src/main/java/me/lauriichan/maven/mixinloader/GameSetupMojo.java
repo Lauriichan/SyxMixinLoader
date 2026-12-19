@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -56,13 +57,14 @@ public class GameSetupMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
+            getLog().info("Skipping creation of _Info.txt");
             return;
         }
         ensureCreated();
-        doGameSetup(project, mod, gameOutputDir);
+        doGameSetup(project, mod, gameOutputDir, getLog());
     }
 
-    static void doGameSetup(MavenProject project, GameSetupConfig config, File outputDir) throws MojoExecutionException {
+    static void doGameSetup(MavenProject project, GameSetupConfig config, File outputDir, Log log) throws MojoExecutionException {
         String author = config.author;
         if (author == null || author.isBlank()) {
             author = ProjectHelper.authorFromProject(project);
@@ -106,6 +108,7 @@ public class GameSetupMojo extends AbstractMojo {
         File file = new File(outputDir, "_Info.txt");
         try (FileWriter writer = new FileWriter(file, StandardCharsets.UTF_8, false)) {
             writer.write(builder.toString());
+            log.info("Created _Info.txt in '%s'".formatted(outputDir.getPath()));
         } catch (IOException e) {
             throw new MojoExecutionException("Failed to create _Info.txt", e);
         }
