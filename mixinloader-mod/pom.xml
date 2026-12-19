@@ -59,6 +59,18 @@
 						<goals>
 							<goal>copy</goal>
 						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>${project.parent.groupId}</groupId>
+									<artifactId>mixinloader-agent</artifactId>
+									<version>${project.parent.version}</version>
+									<outputDirectory>
+										${project.build.outputDirectory}/META-INF/agent</outputDirectory>
+									<destFileName>MixinAgent.jar</destFileName>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>
@@ -72,25 +84,6 @@
 						<goals>
 							<goal>game-setup</goal>
 						</goals>
-						
-						<configuration>
-							<mod>
-								<options>
-									<arrays></arrays>
-									<strings>
-										<string></string>
-									</strings>
-									<numbers>
-										<number>
-											<key>
-												
-											</key>
-											<value></value>
-										</number>
-									</numbers>
-								</options>
-							</mod>
-						</configuration>
 					</execution>
 					<execution>
 						<id>gamedeploy</id>
