@@ -16,19 +16,6 @@
 		<project.java.version>21</project.java.version>
 	</properties>
 
-    <profiles>
-        <profile>
-            <id>release</id>
-			<distributionManagement>
-				<repository>
-					<id>lauriichan</id>
-                    <name>Lauriichan Maven Repository (Release)</name>
-					<url>https://maven.lauriichan.me/release</url>
-				</repository>
-			</distributionManagement>
-        </profile>
-    </profiles>
-
 	<repositories>
 		<repository>
 			<id>spongepowered</id>
@@ -136,6 +123,16 @@
 	</build>
 
 	<profiles>
+        <profile>
+            <id>release</id>
+			<distributionManagement>
+				<repository>
+					<id>lauriichan</id>
+                    <name>Lauriichan Maven Repository (Release)</name>
+					<url>https://maven.lauriichan.me/release</url>
+				</repository>
+			</distributionManagement>
+        </profile>
 		<profile>
 			<id>os-windows</id>
 			<activation>
