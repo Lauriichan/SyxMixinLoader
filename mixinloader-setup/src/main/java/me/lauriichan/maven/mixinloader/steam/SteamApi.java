@@ -250,7 +250,7 @@ public final class SteamApi implements AutoCloseable {
         callbackRunning = true;
         try {
             while (initialized && !Thread.interrupted()) {
-                if (!callbacks.isEmpty()) {
+                if (callbacks.isEmpty()) {
                     continue;
                 }
                 ISteamNativeApi api = api();
