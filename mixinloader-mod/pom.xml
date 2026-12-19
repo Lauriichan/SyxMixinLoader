@@ -91,6 +91,7 @@
 							<goal>game-deploy</goal>
 						</goals>
 						<configuration>
+							<gameDataDirectory>${app.data}/songsofsyx</gameDataDirectory>
 							<versionizedLibraries>false</versionizedLibraries>
 							<steam>
 								<fileId>3859032469</fileId>

@@ -96,7 +96,7 @@ public class GameDeployMojo extends AbstractMojo {
     private List<MavenProject> reactorProjects;
 
     @Parameter(required = false)
-    private File gameDirectory;
+    private File gameDataDirectory;
 
     @Parameter(defaultValue = "${project.build.directory}/modDistribution", required = true)
     private File distributionDirectory;
@@ -182,9 +182,9 @@ public class GameDeployMojo extends AbstractMojo {
             return;
         }
 
-        if ((gameDirectory == null || !gameDirectory.isDirectory()) && !skipDeploy) {
+        if ((gameDataDirectory == null || !gameDataDirectory.isDirectory()) && !skipDeploy) {
             skipDeploy = true;
-            getLog().warn("Deploy will be skipped as the Game Directory is not set or doesn't exist.");
+            getLog().warn("Deploy will be skipped as the Game Data Directory is not set or doesn't exist.");
         }
 
         if (!gamePropertiesDirectory.isDirectory()) {
@@ -335,7 +335,7 @@ public class GameDeployMojo extends AbstractMojo {
             getLog().info("Skipping the mod distribution to game deploy process.");
             return;
         }
-        File modDirectory = new File(gameDirectory, "mods/" + modName);
+        File modDirectory = new File(gameDataDirectory, "mods/" + modName);
         if (!modDirectory.exists()) {
             modDirectory.mkdirs();
         } else {
