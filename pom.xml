@@ -16,12 +16,18 @@
 		<project.java.version>21</project.java.version>
 	</properties>
 
-	<distributionManagement>
-		<repository>
-			<id>lauriichan</id>
-			<url>https://maven.lauriichan.me/release</url>
-		</repository>
-	</distributionManagement>
+    <profiles>
+        <profile>
+            <id>release</id>
+			<distributionManagement>
+				<repository>
+					<id>lauriichan</id>
+                    <name>Lauriichan Maven Repository (Release)</name>
+					<url>https://maven.lauriichan.me/release</url>
+				</repository>
+			</distributionManagement>
+        </profile>
+    </profiles>
 
 	<repositories>
 		<repository>
