@@ -42,7 +42,7 @@ public class GameSetupMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project.build.directory}/songsofsyx", required = true)
     private File gameOutputDir;
 
-    @Parameter(property = "gamesetup.skip")
+    @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean skip = false;
     
     @Parameter(name = "mod", required = true)

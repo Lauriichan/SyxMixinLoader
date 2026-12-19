@@ -81,7 +81,7 @@ public class GameDeployMojo extends AbstractMojo {
         @Parameter(name = "username", required = true)
         public String userName;
 
-        @Parameter(property = "gamedeploy.generate-new-id", defaultValue = "false", required = true)
+        @Parameter(property = "syxmixinloader.gamedeploy.generate-new-id", defaultValue = "false", required = true)
         public boolean generateNewId = false;
 
     }
@@ -127,11 +127,11 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter(name = "generateLibraryLoadingJar", defaultValue = "false", required = true)
     private boolean generateLibraryLoadingJar = false;
 
-    @Parameter(property = "gamedeploy.build.skip")
+    @Parameter(property = "syxmixinloader.gamedeploy.build.skip")
     private boolean skipBuild = false;
-    @Parameter(property = "gamedeploy.deploy.skip")
+    @Parameter(property = "syxmixinloader.gamedeploy.deploy.skip")
     private boolean skipDeploy = false;
-    @Parameter(property = "gamedeploy.publish.skip")
+    @Parameter(property = "syxmixinloader.gamedeploy.publish.skip")
     private boolean skipPublish = true;
 
     private WeakReference<SteamApi> apiRef;
@@ -397,7 +397,7 @@ public class GameDeployMojo extends AbstractMojo {
         if (fileId == 0) {
             if (!steamInfo.generateNewId) {
                 getLog().error(
-                    "Couldn't publish to steam as no workshop file id was given and a new id was not generated as mixinloader.gamedeploy.generate-new-id is false");
+                    "Couldn't publish to steam as no workshop file id was given and a new id was not generated as property syxmixinloader.gamedeploy.generate-new-id is false");
                 return;
             }
             needsTitle = true;
