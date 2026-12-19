@@ -59,20 +59,32 @@ public class MixinSetupMojo extends AbstractMojo {
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean gameSkip = false;
 
-    @Parameter(name = "mod", alias = "mod")
-    private MixinSetupConfig config = new MixinSetupConfig();
+    @Parameter(alias = "mod")
+    private MixinSetupConfig config;
 
     private static record ModDependency(String version, boolean required) {}
 
+    private void ensureCreated() {
+        if (config != null) {
+            return;
+        }
+        config = new MixinSetupConfig();
+        config.name = project.getName();
+        config.description = project.getDescription();
+        config.version = project.getVersion();
+    }
+    
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
             if (gameSkip) {
                 return;
             }
+            ensureCreated();
             GameSetupMojo.doGameSetup(project, config, gameOutputDir);
             return;
         }
+        ensureCreated();
         HashMap<String, String> runtimeDependencies = new HashMap<>();
         if (config.detectFromRuntimeDependencies) {
             for (Artifact artifact : project.getArtifacts()) {

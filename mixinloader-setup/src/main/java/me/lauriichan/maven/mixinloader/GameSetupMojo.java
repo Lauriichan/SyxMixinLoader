@@ -1,17 +1,12 @@
 /*
- * Copyright 2026 Lauriichan
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
+ * Copyright 2026 Lauriichan Licensed under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * http://www.apache.org/licenses/LICENSE-2.0 Unless required by applicable law
+ * or agreed to in writing, software distributed under the License is
+ * distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
  */
 package me.lauriichan.maven.mixinloader;
 
@@ -38,38 +33,55 @@ public class GameSetupMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", required = true, readonly = true)
     private MavenProject project;
-    
+
     @Parameter(defaultValue = "${project.build.directory}/songsofsyx", required = true)
     private File gameOutputDir;
 
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean skip = false;
-    
-    @Parameter(name = "mod", alias = "mod")
-    private GameSetupConfig config = new GameSetupConfig();
-    
+
+    @Parameter(alias = "mod")
+    private GameSetupConfig config;
+
+    private void ensureCreated() {
+        if (config != null) {
+            return;
+        }
+        config = new GameSetupConfig();
+        config.name = project.getName();
+        config.description = project.getDescription();
+        config.version = project.getVersion();
+    }
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
             return;
         }
+        ensureCreated();
         doGameSetup(project, config, gameOutputDir);
     }
-    
+
     static void doGameSetup(MavenProject project, GameSetupConfig config, File outputDir) throws MojoExecutionException {
         String author = config.author;
         if (author == null || author.isBlank()) {
             author = ProjectHelper.authorFromProject(project);
         }
-        
+
         StringBuilder builder = new StringBuilder();
         builder.append("NAME=\"").append(config.name).append("\",\n");
-        builder.append("DESC=\"").append(config.description).append("\",\n");
-        builder.append("AUTHOR=\"").append(author).append("\",\n");
+        if (config.description != null) {
+            builder.append("DESC=\"").append(config.description).append("\",\n");
+        }
+        if (author != null) {
+            builder.append("AUTHOR=\"").append(author).append("\",\n");
+        }
         builder.append("VERSION=\"").append(config.version).append("\",\n");
-        builder.append("INFO=\"").append(config.info).append("\",\n");
+        if (config.info != null) {
+            builder.append("INFO=\"").append(config.info).append("\",\n");
+        }
         builder.append("TEXTURE_CACHE_SIZE=").append(config.textureCacheSize.size());
-        
+
         if (config.options != null) {
             ArrayList<CustomOption> options = new ArrayList<>();
             config.options.append(options);
@@ -87,7 +99,7 @@ public class GameSetupMojo extends AbstractMojo {
             }
         }
         builder.append("\n");
-        
+
         if (!outputDir.exists()) {
             outputDir.mkdirs();
         }

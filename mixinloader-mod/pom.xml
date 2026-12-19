@@ -85,10 +85,15 @@
 						<goals>
 							<goal>game-setup</goal>
 						</goals>
+					</execution>
+					<execution>
+						<id>gamedeploy</id>
+						<goals>
+							<goal>game-deploy</goal>
+						</goals>
 						<configuration>
-							<mod>
-								
-							</mod>
+						
+							<skipPublish>true</skipPublish>
 						</configuration>
 					</execution>
 				</executions>

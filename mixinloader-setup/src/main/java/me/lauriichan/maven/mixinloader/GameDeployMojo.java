@@ -54,15 +54,15 @@ public class GameDeployMojo extends AbstractMojo {
 
     public static class GameVersion {
 
-        @Parameter(name = "major", defaultValue = "71", required = false)
+        @Parameter(defaultValue = "71", required = false)
         public int major = 71;
-        @Parameter(name = "minor", defaultValue = "-1", required = false)
+        @Parameter(defaultValue = "-1", required = false)
         public int minor = -1;
 
         @Parameter(defaultValue = "false", required = false)
         public boolean includeMinor = false;
 
-        @Parameter(name = "gameJar", alias = "gameJar", required = false)
+        @Parameter(alias = "gameJar", required = false)
         public File gameJarFile;
 
         @Parameter(defaultValue = "false", required = false)
@@ -78,14 +78,14 @@ public class GameDeployMojo extends AbstractMojo {
         @Parameter(defaultValue = "0", required = false)
         public BigInteger fileId = BigInteger.ZERO;
 
-        @Parameter(name = "username", alias = "username", required = true)
+        @Parameter(alias = "username", required = true)
         public String userName;
 
         @Parameter(property = "syxmixinloader.gamedeploy.generate-new-id", defaultValue = "false", required = true)
         public boolean generateNewId = false;
 
     }
-
+    
     @Parameter(defaultValue = "${mojoExecution}", required = true, readonly = true)
     private MojoExecution execution;
 
@@ -110,7 +110,7 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter
     private GameVersion gameVersion = new GameVersion();
 
-    @Parameter(name = "steam" , alias = "steam")
+    @Parameter(alias = "steam")
     private SteamInfo steamInfo = new SteamInfo();
 
     @Parameter(defaultValue = "${project.name}", required = true)
@@ -119,9 +119,9 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter(defaultValue = "true", required = true)
     private boolean versionizedLibraries = true;
 
-    @Parameter(name = "distributeJar", alias = "distributeJar", defaultValue = "true", required = true)
+    @Parameter(alias = "distributeJar", defaultValue = "true", required = true)
     private boolean includeJarInDistribution = true;
-    @Parameter(name = "distributeLibraries", alias = "distributeLibraries", defaultValue = "true", required = true)
+    @Parameter(alias = "distributeLibraries", defaultValue = "true", required = true)
     private boolean includeLibraries = true;
 
     @Parameter(defaultValue = "false", required = true)

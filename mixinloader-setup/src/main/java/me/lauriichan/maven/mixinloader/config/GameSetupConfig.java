@@ -53,7 +53,7 @@ public class GameSetupConfig {
     public String info;
 
     @Parameter(name = "textureCacheSize", defaultValue = "SIZE_4096", required = false)
-    public TextureCacheSize textureCacheSize;
+    public TextureCacheSize textureCacheSize = TextureCacheSize.SIZE_4096;
     
     @Parameter(name = "customOptions", required = false)
     public CustomOptions options;
