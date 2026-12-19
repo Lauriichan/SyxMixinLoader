@@ -32,8 +32,13 @@ public final class SteamNative implements AutoCloseable {
     
     private volatile SteamApi steamApi;
     private volatile ISteamNativeApi nativeApi;
+    
+    private volatile boolean closed = false;
 
     public SteamApi newApi(long appId) throws SteamException {
+        if (closed) {
+            throw new SteamException("Closed");
+        }
         if (appId < 0x1 || appId > 0xFFFFFFFFL) {
             throw new SteamException("App ID out of range (0x00000001 - 0xFFFFFFFF)");
         }
@@ -50,9 +55,7 @@ public final class SteamNative implements AutoCloseable {
     }
     
     public boolean isOpen() {
-        synchronized (lock) {
-            return nativeApi != null;
-        }
+        return !closed;
     }
 
     private ISteamNativeApi initApi() {
@@ -78,6 +81,10 @@ public final class SteamNative implements AutoCloseable {
 
     @Override
     public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
         apiClosed();
         synchronized (lock) {
             if (nativeApi != null) {

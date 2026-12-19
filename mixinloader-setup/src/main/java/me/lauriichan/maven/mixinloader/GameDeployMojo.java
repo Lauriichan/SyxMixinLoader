@@ -285,7 +285,6 @@ public class GameDeployMojo extends AbstractMojo {
                 if (artifacts != null && !artifacts.isEmpty()) {
                     String key;
                     for (Artifact artifact : artifacts) {
-                        getLog().info("Scope: " + artifact.getScope());
                         if (!"jar".equals(artifact.getType()) || !(artifact.getScope().contains("compile") || artifact.getScope().contains("runtime"))) {
                             continue;
                         }
@@ -435,7 +434,7 @@ public class GameDeployMojo extends AbstractMojo {
         WorkshopUpdate update = needsTitle ? api.updateWorkshopItem(fileId, distributionDirectory.toPath())
             : api.updateWorkshopItem(fileId, modName, distributionDirectory.toPath());
         double lastComplete = 0d;
-        getLog().info("Uploading update for %s to workshop... 0%".formatted(uFileId));
+        getLog().info("Uploading update for %s to workshop... 0%%".formatted(uFileId));
         while (!update.isDone()) {
             update.updateProgress();
             if (update.completion() - lastComplete >= 0.1d) {

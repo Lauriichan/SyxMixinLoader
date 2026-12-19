@@ -92,7 +92,9 @@
 						</goals>
 						<configuration>
 							<versionizedLibraries>false</versionizedLibraries>
-							<skipPublish>true</skipPublish>
+							<steam>
+								<fileId>3855276544</fileId>
+							</steam>
 						</configuration>
 					</execution>
 				</executions>
