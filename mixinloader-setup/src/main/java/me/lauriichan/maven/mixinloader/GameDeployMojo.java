@@ -98,7 +98,7 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter(required = false)
     private File gameDirectory;
 
-    @Parameter(defaultValue = "${project.build.directory}/dist", required = true)
+    @Parameter(defaultValue = "${project.build.directory}/modDistribution", required = true)
     private File distributionDirectory;
 
     @Parameter(defaultValue = "${project.build.directory}/songsofsyx", required = true)
@@ -270,7 +270,7 @@ public class GameDeployMojo extends AbstractMojo {
                 continue;
             }
 
-            srcFile = project.getFile();
+            srcFile = project.getArtifact().getFile();
             targetFile = new File(scriptFolder, srcFile.getName());
             try {
                 FileUtils.copyFile(srcFile, targetFile);
@@ -285,7 +285,8 @@ public class GameDeployMojo extends AbstractMojo {
                 if (artifacts != null && !artifacts.isEmpty()) {
                     String key;
                     for (Artifact artifact : artifacts) {
-                        if (!"jar".equals(artifact.getType())) {
+                        getLog().info("Scope: " + artifact.getScope());
+                        if (!"jar".equals(artifact.getType()) || !(artifact.getScope().contains("compile") || artifact.getScope().contains("runtime"))) {
                             continue;
                         }
                         key = artifact.getGroupId() + ":" + artifact.getArtifactId();

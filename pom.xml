@@ -10,7 +10,6 @@
 		<module>mixinloader-agent</module>
 		<module>mixinloader-mod</module>
 		<module>mixinloader-api</module>
-		<module>mixinloader-dist</module>
 	</modules>
 
 	<properties>

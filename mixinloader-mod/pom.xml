@@ -23,7 +23,6 @@
 			<groupId>${project.parent.groupId}</groupId>
 			<artifactId>mixinloader-api</artifactId>
 			<version>${project.parent.version}</version>
-			<scope>provided</scope>
 		</dependency>
 	</dependencies>
 
@@ -92,7 +91,7 @@
 							<goal>game-deploy</goal>
 						</goals>
 						<configuration>
-						
+							<versionizedLibraries>false</versionizedLibraries>
 							<skipPublish>true</skipPublish>
 						</configuration>
 					</execution>
