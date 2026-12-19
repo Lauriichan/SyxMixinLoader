@@ -444,8 +444,7 @@ public class GameDeployMojo extends AbstractMojo {
             }
             try {
                 Thread.sleep(50);
-            } catch (InterruptedException _ignore) {
-            }
+            } catch (InterruptedException _ignore) {}
         }
         WorkshopItemUpdateResult result = update.future().join();
         if (result.result() != SteamErrorResult.OK) {
