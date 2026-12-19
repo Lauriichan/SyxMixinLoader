@@ -59,19 +59,19 @@ public class MixinSetupMojo extends AbstractMojo {
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean gameSkip = false;
 
-    @Parameter(alias = "mod")
-    private MixinSetupConfig config;
+    @Parameter
+    private MixinSetupConfig mod;
 
     private static record ModDependency(String version, boolean required) {}
 
     private void ensureCreated() {
-        if (config != null) {
+        if (mod != null) {
             return;
         }
-        config = new MixinSetupConfig();
-        config.name = project.getName();
-        config.description = project.getDescription();
-        config.version = project.getVersion();
+        mod = new MixinSetupConfig();
+        mod.name = project.getName();
+        mod.description = project.getDescription();
+        mod.version = project.getVersion();
     }
     
     @Override
@@ -81,12 +81,12 @@ public class MixinSetupMojo extends AbstractMojo {
                 return;
             }
             ensureCreated();
-            GameSetupMojo.doGameSetup(project, config, gameOutputDir);
+            GameSetupMojo.doGameSetup(project, mod, gameOutputDir);
             return;
         }
         ensureCreated();
         HashMap<String, String> runtimeDependencies = new HashMap<>();
-        if (config.detectFromRuntimeDependencies) {
+        if (mod.detectFromRuntimeDependencies) {
             for (Artifact artifact : project.getArtifacts()) {
                 String scope = artifact.getScope();
                 if (scope == null || !"jar".equals(artifact.getType())
@@ -120,8 +120,8 @@ public class MixinSetupMojo extends AbstractMojo {
             getLog().info("Found %s mod(s) in runtime dependencies".formatted(runtimeDependencies.size()));
         }
         HashMap<String, ModDependency> dependencies = new HashMap<>();
-        if (config.dependencies != null) {
-            for (DependencyConfig depConfig : config.dependencies) {
+        if (mod.dependencies != null) {
+            for (DependencyConfig depConfig : mod.dependencies) {
                 if (dependencies.containsKey(depConfig.id)) {
                     getLog().warn("Duplicated dependency '%s'".formatted(depConfig.id));
                     continue;
@@ -148,16 +148,16 @@ public class MixinSetupMojo extends AbstractMojo {
             }
         }
         for (Entry<String, String> entry : runtimeDependencies.entrySet()) {
-            dependencies.put(entry.getKey(), new ModDependency(config.detectedRuntimeVersion.formatVersion(entry.getValue(), "*"),
-                config.detectedRuntimeDependenciesRequired));
+            dependencies.put(entry.getKey(), new ModDependency(mod.detectedRuntimeVersion.formatVersion(entry.getValue(), "*"),
+                mod.detectedRuntimeDependenciesRequired));
         }
 
-        String author = config.author;
+        String author = mod.author;
         if (author == null || author.isBlank()) {
-            config.author = author = ProjectHelper.authorFromProject(project);
+            mod.author = author = ProjectHelper.authorFromProject(project);
         }
 
-        String id = config.id;
+        String id = mod.id;
         if (id == null || id.isBlank()) {
             if (author != null) {
                 id = (author.replace(' ', '_') + '.' + project.getArtifactId()).replace('-', '_');
@@ -168,11 +168,11 @@ public class MixinSetupMojo extends AbstractMojo {
         
         JsonObject object = new JsonObject();
         object.put("id", id);
-        object.put("name", config.name);
+        object.put("name", mod.name);
         if (author != null) {
             object.put("author", author);
         }
-        object.put("version", config.version);
+        object.put("version", mod.version);
         JsonArray dependencyArray = new JsonArray();
         for (Entry<String, ModDependency> dependency : dependencies.entrySet()) {
             JsonObject depObject = new JsonObject();
@@ -196,7 +196,7 @@ public class MixinSetupMojo extends AbstractMojo {
         }
         
         if (!gameSkip) {
-            GameSetupMojo.doGameSetup(project, config, gameOutputDir);
+            GameSetupMojo.doGameSetup(project, mod, gameOutputDir);
         }
     }
 

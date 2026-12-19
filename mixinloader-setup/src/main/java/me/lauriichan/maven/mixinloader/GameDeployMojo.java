@@ -110,8 +110,8 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter
     private GameVersion gameVersion = new GameVersion();
 
-    @Parameter(alias = "steam")
-    private SteamInfo steamInfo = new SteamInfo();
+    @Parameter
+    private SteamInfo steam = new SteamInfo();
 
     @Parameter(defaultValue = "${project.name}", required = true)
     private String modName;
@@ -357,7 +357,7 @@ public class GameDeployMojo extends AbstractMojo {
 
     private void steamPublish(SteamNative steamNative) throws MojoFailureException {
         Path fileIdPath = project.getBasedir().toPath().resolve("PublishedFileId.txt");
-        long fileId = steamInfo.fileId.longValue();
+        long fileId = steam.fileId.longValue();
         boolean writeFileId = true;
         if (fileId == 0 && Files.exists(fileIdPath)) {
             writeFileId = false;
@@ -396,7 +396,7 @@ public class GameDeployMojo extends AbstractMojo {
         }
         boolean needsTitle = false;
         if (fileId == 0) {
-            if (!steamInfo.generateNewId) {
+            if (!steam.generateNewId) {
                 getLog().error(
                     "Couldn't publish to steam as no workshop file id was given and a new id was not generated as property syxmixinloader.gamedeploy.generate-new-id is false");
                 return;

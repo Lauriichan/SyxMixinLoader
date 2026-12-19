@@ -11,6 +11,7 @@
 			<action>
 				<execute>
 					<runOnIncremental>true</runOnIncremental>
+					<runOnConfiguration>false</runOnConfiguration>
 				</execute>
 			</action>
 		</pluginExecution>

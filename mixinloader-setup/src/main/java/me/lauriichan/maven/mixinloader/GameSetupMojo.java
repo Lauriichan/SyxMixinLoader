@@ -40,17 +40,17 @@ public class GameSetupMojo extends AbstractMojo {
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean skip = false;
 
-    @Parameter(alias = "mod")
-    private GameSetupConfig config;
+    @Parameter
+    private GameSetupConfig mod;
 
     private void ensureCreated() {
-        if (config != null) {
+        if (mod != null) {
             return;
         }
-        config = new GameSetupConfig();
-        config.name = project.getName();
-        config.description = project.getDescription();
-        config.version = project.getVersion();
+        mod = new GameSetupConfig();
+        mod.name = project.getName();
+        mod.description = project.getDescription();
+        mod.version = project.getVersion();
     }
 
     @Override
@@ -59,7 +59,7 @@ public class GameSetupMojo extends AbstractMojo {
             return;
         }
         ensureCreated();
-        doGameSetup(project, config, gameOutputDir);
+        doGameSetup(project, mod, gameOutputDir);
     }
 
     static void doGameSetup(MavenProject project, GameSetupConfig config, File outputDir) throws MojoExecutionException {

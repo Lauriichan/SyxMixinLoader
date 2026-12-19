@@ -53,9 +53,7 @@ public class CustomOptions {
 
         @Override
         public boolean writeToBuilder(StringBuilder indent, StringBuilder builder) {
-            value.setScale(8, RoundingMode.HALF_UP);
-            value.stripTrailingZeros();
-            builder.append(value.toPlainString());
+            builder.append(value.setScale(8, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
             return false;
         }
 
@@ -80,7 +78,7 @@ public class CustomOptions {
                     entry = "";
                 }
                 builder.append('"').append(entry).append('"');
-                if (i + 1 == entries.length) {
+                if (i + 1 != entries.length) {
                     builder.append(",\n").append(indent);
                 }
             }
@@ -134,8 +132,8 @@ public class CustomOptions {
     @Parameter(name = "arrays", required = false)
     public ArrayOption[] arrays;
 
-    @Parameter(name = "objects", required = false)
-    public ObjectOptionConfig[] objects;
+//    @Parameter(name = "objects", required = false)
+//    public ObjectOptionConfig[] objects;
 
     public void append(ArrayList<CustomOption> options) {
         if (strings != null && strings.length != 0) {
@@ -147,13 +145,13 @@ public class CustomOptions {
         if (arrays != null && arrays.length != 0) {
             Collections.addAll(options, arrays);
         }
-        if (objects != null && objects.length != 0) {
-            for (ObjectOptionConfig object : objects) {
-                options.add(new ObjectOptionConfig.ObjectStartOption(object.key));
-                object.append(options);
-                options.add(ObjectOptionConfig.ObjectEndOption.INST);
-            }
-        }
+//        if (objects != null && objects.length != 0) {
+//            for (ObjectOptionConfig object : objects) {
+//                options.add(new ObjectOptionConfig.ObjectStartOption(object.key));
+//                object.append(options);
+//                options.add(ObjectOptionConfig.ObjectEndOption.INST);
+//            }
+//        }
     }
 
 }
