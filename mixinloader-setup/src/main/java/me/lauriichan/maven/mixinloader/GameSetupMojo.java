@@ -45,8 +45,8 @@ public class GameSetupMojo extends AbstractMojo {
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean skip = false;
     
-    @Parameter(name = "mod", required = true)
-    private GameSetupConfig config;
+    @Parameter(name = "mod", alias = "mod")
+    private GameSetupConfig config = new GameSetupConfig();
     
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {

@@ -9,6 +9,15 @@
 	</parent>
 	<artifactId>mixinloader-mod</artifactId>
 
+	<name>MixinLoader</name>
+	<description>A Songs of Syx mod which allows other mods to patch the game's classes</description>
+	<developers>
+		<developer>
+			<id>lauriichan</id>
+			<name>Lauriichan</name>
+		</developer>
+	</developers>
+
 	<dependencies>
 		<dependency>
 			<groupId>${project.parent.groupId}</groupId>
@@ -66,7 +75,24 @@
 					</execution>
 				</executions>
 			</plugin>
-			<plugin></plugin>
+			<plugin>
+				<groupId>me.lauriichan.songsofsyx.mixinloader</groupId>
+				<artifactId>mixinloader-setup</artifactId>
+				<version>1.0.0</version>
+				<executions>
+					<execution>
+						<id>gamesetup</id>
+						<goals>
+							<goal>game-setup</goal>
+						</goals>
+						<configuration>
+							<mod>
+								
+							</mod>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 </project>

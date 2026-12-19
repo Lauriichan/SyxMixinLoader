@@ -59,8 +59,8 @@ public class MixinSetupMojo extends AbstractMojo {
     @Parameter(property = "syxmixinloader.gamesetup.skip")
     private boolean gameSkip = false;
 
-    @Parameter(name = "mod", required = true)
-    private MixinSetupConfig config;
+    @Parameter(name = "mod", alias = "mod")
+    private MixinSetupConfig config = new MixinSetupConfig();
 
     private static record ModDependency(String version, boolean required) {}
 

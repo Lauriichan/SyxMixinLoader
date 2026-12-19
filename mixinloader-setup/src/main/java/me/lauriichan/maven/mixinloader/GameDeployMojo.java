@@ -62,23 +62,23 @@ public class GameDeployMojo extends AbstractMojo {
         @Parameter(defaultValue = "false", required = false)
         public boolean includeMinor = false;
 
-        @Parameter(name = "gameJar", required = false)
+        @Parameter(name = "gameJar", alias = "gameJar", required = false)
         public File gameJarFile;
 
         @Parameter(defaultValue = "false", required = false)
         public boolean extractVersionFromGame = false;
 
-        @Parameter(name = "detectFromSteam", defaultValue = "false", required = false)
+        @Parameter(defaultValue = "false", required = false)
         public boolean detectFromSteam = false;
 
     }
 
     public static class SteamInfo {
 
-        @Parameter(name = "fileId", defaultValue = "0", required = false)
+        @Parameter(defaultValue = "0", required = false)
         public BigInteger fileId = BigInteger.ZERO;
 
-        @Parameter(name = "username", required = true)
+        @Parameter(name = "username", alias = "username", required = true)
         public String userName;
 
         @Parameter(property = "syxmixinloader.gamedeploy.generate-new-id", defaultValue = "false", required = true)
@@ -107,24 +107,24 @@ public class GameDeployMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project.build.directory}/steamPublish", required = true)
     private File steamPublishDirectory;
 
-    @Parameter(name = "gameVersion")
+    @Parameter
     private GameVersion gameVersion = new GameVersion();
 
-    @Parameter(name = "steam")
+    @Parameter(name = "steam" , alias = "steam")
     private SteamInfo steamInfo = new SteamInfo();
 
-    @Parameter(name = "modName", defaultValue = "${project.name}", required = true)
+    @Parameter(defaultValue = "${project.name}", required = true)
     private String modName;
 
-    @Parameter(name = "versionizedLibraries", defaultValue = "true", required = true)
+    @Parameter(defaultValue = "true", required = true)
     private boolean versionizedLibraries = true;
 
-    @Parameter(name = "distributeJar", defaultValue = "true", required = true)
+    @Parameter(name = "distributeJar", alias = "distributeJar", defaultValue = "true", required = true)
     private boolean includeJarInDistribution = true;
-    @Parameter(name = "distributeLibraries", defaultValue = "true", required = true)
+    @Parameter(name = "distributeLibraries", alias = "distributeLibraries", defaultValue = "true", required = true)
     private boolean includeLibraries = true;
 
-    @Parameter(name = "generateLibraryLoadingJar", defaultValue = "false", required = true)
+    @Parameter(defaultValue = "false", required = true)
     private boolean generateLibraryLoadingJar = false;
 
     @Parameter(property = "syxmixinloader.gamedeploy.build.skip")
