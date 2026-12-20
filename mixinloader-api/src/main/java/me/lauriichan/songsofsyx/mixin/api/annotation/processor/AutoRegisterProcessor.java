@@ -25,6 +25,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import javax.tools.Diagnostic.Kind;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
 
@@ -106,7 +107,8 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                     }
                 }
                 if (!manifestEntries.isEmpty()) {
-                    FileObject manifestFile = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/MANIFEST.MF");
+                    FileObject manifestFile = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "",
+                        "META-INF/MANIFEST.MF");
                     Manifest manifest = new Manifest();
                     Attributes attributes = manifest.getMainAttributes();
                     attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
@@ -120,7 +122,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
             } catch (Exception exp) {
                 StringWriter writer = new StringWriter();
                 exp.printStackTrace(new PrintWriter(writer));
-                messager.printError("Failed to walk through processed resources:\n" + writer.toString());
+                messager.printMessage(Kind.ERROR, "Failed to walk through processed resources:\n" + writer.toString());
             }
             return false;
         }
@@ -136,7 +138,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
             for (RegisterableMirror registerable : registerMirrors) {
                 if (types.isAssignable(type, registerable.type())) {
                     if (registered) {
-                        messager.printError("Classes can not be registered as two different types, please split the class.");
+                        messager.printMessage(Kind.ERROR, "Classes can not be registered as two different types, please split the class.");
                         continue;
                     }
                     ArrayList<String> list = manifestEntries.get(registerable.manifestEntry());
@@ -144,11 +146,12 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                         list = new ArrayList<>();
                         manifestEntries.put(registerable.manifestEntry(), list);
                     } else if (!registerable.multiple()) {
-                        messager.printError("There can only be one entry for '%s'".formatted(registerable.manifestEntry()), typeElement);
+                        messager.printMessage(Kind.ERROR, "There can only be one entry for '%s'".formatted(registerable.manifestEntry()),
+                            typeElement);
                         continue;
                     }
                     list.add(elements.getBinaryName(typeElement).toString());
-                    messager.printNote(
+                    messager.printMessage(Kind.NOTE,
                         "Registered '%s' as %s".formatted(typeElement.getQualifiedName().toString(), registerable.manifestEntry()));
                 }
             }

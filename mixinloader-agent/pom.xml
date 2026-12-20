@@ -22,6 +22,15 @@
 			<artifactId>mixinloader-api</artifactId>
 			<version>${project.parent.version}</version>
 		</dependency>
+		
+		<!-- Game -->
+		<dependency>
+			<groupId>songsofsyx</groupId>
+			<artifactId>songsofsyx</artifactId>
+			<version>1</version>
+			<scope>system</scope>
+			<systemPath>${env.GAME_DIR_SONGS_OF_SYX}/SongsOfSyx.jar</systemPath>
+		</dependency>
 	</dependencies>
 
 	<profiles>

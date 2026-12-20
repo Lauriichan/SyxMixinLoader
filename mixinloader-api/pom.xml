@@ -60,6 +60,30 @@
 		</dependency>
 	</dependencies>
 	
+	<profiles>
+        <profile>
+            <id>release</id>
+			<distributionManagement>
+				<repository>
+					<id>lauriichan</id>
+                    <name>Lauriichan Maven Repository (Release)</name>
+					<url>https://maven.lauriichan.me/release</url>
+				</repository>
+			</distributionManagement>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-deploy-plugin</artifactId>
+						<configuration>
+							<skip>false</skip>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+        </profile>
+	</profiles>
+	
 	<build>
 		<plugins>
 			<plugin>
@@ -67,6 +91,15 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
 					<proc>none</proc>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>flatten-maven-plugin</artifactId>
+				<version>1.6.0</version>
+				<configuration>
+					<updatePomFile>true</updatePomFile>
+					<flattenMode></flattenMode>
 				</configuration>
 			</plugin>
 		</plugins>
