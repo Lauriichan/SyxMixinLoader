@@ -54,8 +54,8 @@ final class MixinModAgentLoader {
             try (InputStream in = MixinModAgentLoader.class.getClassLoader().getResourceAsStream("META-INF/agent/MixinAgent.jar")) {
                 Files.copy(in, AGENT_JAR_PATH, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException _ignore) {
-            return;
+        } catch (IOException exp) {
+            throw new IllegalStateException("Failed to install agent", exp);
         }
 
         arguments.add(AGENT_PREFIX + agentJarPath);

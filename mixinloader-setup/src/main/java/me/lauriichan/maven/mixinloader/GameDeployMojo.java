@@ -23,21 +23,30 @@ import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
+import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.versioning.ComparableVersion;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
+import org.apache.maven.project.DefaultDependencyResolutionRequest;
+import org.apache.maven.project.DependencyResolutionException;
+import org.apache.maven.project.DependencyResolutionResult;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.project.ProjectDependenciesResolver;
 import org.codehaus.plexus.util.FileUtils;
+import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.util.artifact.JavaScopes;
+import org.eclipse.aether.util.filter.DependencyFilterUtils;
 
 import me.lauriichan.maven.mixinloader.steam.SteamApi;
 import me.lauriichan.maven.mixinloader.steam.SteamApi.SteamException;
@@ -85,7 +94,10 @@ public class GameDeployMojo extends AbstractMojo {
         public boolean generateNewId = false;
 
     }
-    
+
+    @Parameter(defaultValue = "${session}", required = true, readonly = true)
+    private MavenSession session;
+
     @Parameter(defaultValue = "${mojoExecution}", required = true, readonly = true)
     private MojoExecution execution;
 
@@ -133,6 +145,9 @@ public class GameDeployMojo extends AbstractMojo {
     private boolean skipDeploy = false;
     @Parameter(property = "syxmixinloader.gamedeploy.publish.skip")
     private boolean skipPublish = true;
+
+    @Component
+    private ProjectDependenciesResolver dependencyResolver;
 
     private WeakReference<SteamApi> apiRef;
 
@@ -281,28 +296,36 @@ public class GameDeployMojo extends AbstractMojo {
             }
             ctxValue = project.getContextValue("SyxGameDeploy_DistributeLibraries");
             if (ctxValue != null && (ctxValue instanceof Boolean ctxBool2) && ctxBool2) {
-                Set<Artifact> artifacts = project.getArtifacts();
-                if (artifacts != null && !artifacts.isEmpty()) {
-                    String key;
-                    for (Artifact artifact : artifacts) {
-                        if (!"jar".equals(artifact.getType()) || !(artifact.getScope().contains("compile") || artifact.getScope().contains("runtime"))) {
+                DefaultDependencyResolutionRequest request = new DefaultDependencyResolutionRequest(project,
+                    session.getRepositorySession());
+                request.setResolutionFilter(DependencyFilterUtils.classpathFilter(JavaScopes.RUNTIME));
+                DependencyResolutionResult result;
+                try {
+                    result = dependencyResolver.resolve(request);
+                } catch (DependencyResolutionException e) {
+                    throw new MojoExecutionException("Failed to resolve dependencies for project '%s'".formatted(project.getId()));
+                }
+                String key;
+                Artifact artifact, otherArtifact;
+                for (Dependency dependency : result.getResolvedDependencies()) {
+                    artifact = RepositoryUtils.toArtifact(dependency.getArtifact());
+                    if (artifact.getFile() == null || !"jar".equals(artifact.getType())) {
+                        continue;
+                    }
+                    key = artifact.getGroupId() + ':' + artifact.getArtifactId();
+                    otherArtifact = map.get(key);
+                    if (otherArtifact != null) {
+                        ComparableVersion current = new ComparableVersion(artifact.getVersion()),
+                            other = new ComparableVersion(otherArtifact.getVersion());
+                        if (current.compareTo(other) <= 0) {
                             continue;
                         }
-                        key = artifact.getGroupId() + ":" + artifact.getArtifactId();
-                        Artifact otherArtifact = map.get(key);
-                        if (otherArtifact != null) {
-                            ComparableVersion current = new ComparableVersion(artifact.getVersion()),
-                                other = new ComparableVersion(otherArtifact.getVersion());
-                            if (current.compareTo(other) <= 0) {
-                                continue;
-                            }
-                            getLog().info("Overwriting library '%s' as project '%s' requires a higher version than %s"
-                                .formatted(artifact.getId(), project.getId(), otherArtifact.getVersion()));
-                        } else {
-                            getLog().info("Adding library '%s' for project '%s'".formatted(artifact.getId(), project.getId()));
-                        }
-                        map.put(key, artifact);
+                        getLog().info("Overwriting library '%s' as project '%s' requires a higher version than %s"
+                            .formatted(artifact.getId(), project.getId(), otherArtifact.getVersion()));
+                    } else {
+                        getLog().info("Adding library '%s' for project '%s'".formatted(artifact.getId(), project.getId()));
                     }
+                    map.put(key, artifact);
                 }
             }
         }
@@ -444,7 +467,8 @@ public class GameDeployMojo extends AbstractMojo {
             }
             try {
                 Thread.sleep(50);
-            } catch (InterruptedException _ignore) {}
+            } catch (InterruptedException _ignore) {
+            }
         }
         WorkshopItemUpdateResult result = update.future().join();
         if (result.result() != SteamErrorResult.OK) {

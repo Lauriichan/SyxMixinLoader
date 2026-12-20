@@ -107,7 +107,6 @@
 					<compilerArgs>
 						<arg>-parameters</arg>
 					</compilerArgs>
-					<proc>none</proc>
 				</configuration>
 			</plugin>
 			<plugin>
