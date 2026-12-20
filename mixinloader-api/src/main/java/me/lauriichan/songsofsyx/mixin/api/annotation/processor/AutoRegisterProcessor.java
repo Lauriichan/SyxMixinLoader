@@ -106,7 +106,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                     }
                 }
                 if (!manifestEntries.isEmpty()) {
-                    FileObject manifestFile = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/MANIFEST.MF");
+                    FileObject manifestFile = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/MANIFEST.MF");
                     Manifest manifest = new Manifest();
                     Attributes attributes = manifest.getMainAttributes();
                     attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");

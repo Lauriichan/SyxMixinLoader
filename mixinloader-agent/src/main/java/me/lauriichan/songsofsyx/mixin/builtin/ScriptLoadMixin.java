@@ -40,6 +40,9 @@ public abstract class ScriptLoadMixin {
     public static LIST<ScriptLoad> getAll() {
         if (loaded == null) {
             ModManagerImpl impl = (ModManagerImpl) ModManager.get();
+            if (!impl.isFullyLoaded()) {
+                impl.fullyLoad();
+            }
             ObjectArrayList<ScriptLoad> allLoadedScripts = new ObjectArrayList<>();
             impl.provideModInfoForScripts((fileName, loader) -> {
                 ObjectArrayList<ScriptLoad> loadedScripts = new ObjectArrayList<>();
