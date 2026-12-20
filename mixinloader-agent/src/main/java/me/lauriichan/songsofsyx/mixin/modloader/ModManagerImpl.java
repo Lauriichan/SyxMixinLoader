@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.spongepowered.asm.logging.ILogger;
@@ -20,6 +19,7 @@ import org.spongepowered.asm.mixin.Mixins;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
+import me.lauriichan.songsofsyx.mixin.agent.IMixinConfigRegistrar;
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
@@ -56,7 +56,7 @@ public final class ModManagerImpl extends ModManager {
     public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
         this.service = service;
         this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
-        Consumer<String> mixinConfigRegistrar = service.initModManger(this, gameLoader);
+        IMixinConfigRegistrar mixinConfigRegistrar = service.initModManger(this, gameLoader);
         this.logger = service.getLogger("ModManager");
         Mixins.addConfiguration("mixins.mixinagent.json", MixinAgentSource.SOURCE);
         service.accessWidener().visitClass("init/MainProcess", AccessType.ACCESSIBLE, false);
@@ -136,7 +136,7 @@ public final class ModManagerImpl extends ModManager {
                 for (String config : jar.getAttributeList(ModManifestAttributes.MIXIN_CONFIGS)) {
                     try {
                         String path = "@mod/%s:%s".formatted(mod.getId(), config);
-                        mixinConfigRegistrar.accept(path);
+                        mixinConfigRegistrar.addConfig(path);
                         Mixins.addConfiguration(path, modLoader.mod());
                         configCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
@@ -181,6 +181,7 @@ public final class ModManagerImpl extends ModManager {
             modLoader.logger().info("Registered %s mixin config(s), %s class transformer(s), %s access widener(s) and %s mixin activator(s)"
                 .formatted(configCount, transformerCount, accessWidenerCount, activatorCount));
         }
+        mixinConfigRegistrar.end();
         logger.info("Loaded %s out of %s found mod(s)".formatted(mods.size(), results.size()));
     }
 

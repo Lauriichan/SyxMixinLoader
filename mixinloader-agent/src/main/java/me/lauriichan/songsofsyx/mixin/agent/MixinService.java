@@ -10,7 +10,6 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.function.Consumer;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
@@ -115,9 +114,9 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
         try {
             return queue.dequeue();
         } finally {
-            if (!queue.isEmpty()) {
+            if (queue.isEmpty()) {
                 mixinConfigMap.remove(mixinPackage);
-                if (mixinConfigMap.isEmpty()) {
+                if (mixinConfigMap.isEmpty()) { 
                     mixinConfigMap = null;
                 }
             }
@@ -219,10 +218,6 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
                     return null;
                 }
                 if (mixinConfigs != null && mixinConfigs.remove("@mod/" + name)) {
-                    if (mixinConfigs.isEmpty()) {
-                        // No longer needed
-                        mixinConfigs = null;
-                    }
                     try (InputStreamReader resourceJson = new InputStreamReader(inputStream)) {
                         JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
                         if (json.has("plugin") && json.has("package")) {
@@ -240,6 +235,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
                         } else if (!json.has("parent")) {
                             json.addProperty("plugin", MIXIN_PLUGIN_PATH);
                         }
+                        logger.debug("Config: {}", json);
                         return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
                     } catch (Exception exp) {
                         logger.debug("Failed to modify mixin config", exp);
@@ -388,13 +384,29 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
      * 
      * @return mixin config consumer
      */
-    public Consumer<String> initModManger(ModManagerImpl modManager, ClassLoader gameLoader) {
+    public IMixinConfigRegistrar initModManger(ModManagerImpl modManager, ClassLoader gameLoader) {
         if (this.modManager != null) {
             return null;
         }
         this.modManager = modManager;
         this.gameLoader = gameLoader;
-        return mixinConfigs::add;
+        return new IMixinConfigRegistrar() {
+            
+            @Override
+            public void end() {
+                if (mixinConfigs != null && mixinConfigs.isEmpty()) {
+                    mixinConfigs = null;
+                }
+            }
+            
+            @Override
+            public void addConfig(String configPath) {
+                if (mixinConfigs == null) {
+                    return;
+                }
+                mixinConfigs.add(configPath);
+            }
+        };
     }
 
     public boolean registerTransformer(IClassTransformer transformer) {
