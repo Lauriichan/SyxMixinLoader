@@ -429,6 +429,7 @@ public class GameDeployMojo extends AbstractMojo {
                         jarOut.write(classOutput.toByteArray());
                         jarOut.closeEntry();
                     }
+                    getLog().info("Generated library loader jar at '%s'".formatted(file.getPath()));
                 } catch (Throwable thrw) {
                     if (thrw instanceof IllegalStateException ise) {
                         getLog().error("Failed to generate library loader jar:\n%s\n\nClass generated:\n %s".formatted(ise.getMessage(),
