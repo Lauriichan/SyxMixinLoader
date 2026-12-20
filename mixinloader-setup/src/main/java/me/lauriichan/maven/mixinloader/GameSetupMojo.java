@@ -71,18 +71,12 @@ public class GameSetupMojo extends AbstractMojo {
         }
 
         StringBuilder builder = new StringBuilder();
-        builder.append("NAME=\"").append(config.name).append("\",\n");
-        if (config.description != null) {
-            builder.append("DESC=\"").append(config.description).append("\",\n");
-        }
-        if (author != null) {
-            builder.append("AUTHOR=\"").append(author).append("\",\n");
-        }
-        builder.append("VERSION=\"").append(config.version).append("\",\n");
-        if (config.info != null) {
-            builder.append("INFO=\"").append(config.info).append("\",\n");
-        }
-        builder.append("TEXTURE_CACHE_SIZE=").append(config.textureCacheSize.size());
+        builder.append("NAME: \"").append(config.name).append("\",\n");
+        builder.append("DESC: \"").append(config.description != null ? config.description : "").append("\",\n");
+        builder.append("AUTHOR: \"").append(author != null ? author : "").append("\",\n");
+        builder.append("VERSION: \"").append(config.version).append("\",\n");
+        builder.append("INFO: \"").append(config.info != null ? config.info : "").append("\",\n");
+        builder.append("TEXTURE_CACHE_SIZE: ").append(config.textureCacheSize.size());
 
         if (config.options != null) {
             ArrayList<CustomOption> options = new ArrayList<>();
@@ -95,12 +89,12 @@ public class GameSetupMojo extends AbstractMojo {
                 }
                 builder.append('\n').append(indent);
                 if (option.key != null) {
-                    builder.append(option.key).append('=');
+                    builder.append(option.key).append(": ");
                 }
                 doComma = !option.writeToBuilder(indent, builder);
             }
         }
-        builder.append("\n");
+        builder.append(",\n");
 
         if (!outputDir.exists()) {
             outputDir.mkdirs();
