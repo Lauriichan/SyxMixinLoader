@@ -33,7 +33,7 @@ final class TransformableMod implements ITransformableMod {
 
     private boolean isModDependenciesDirty() {
         if (mod.description().dependencies().size() != dependencies.size()) {
-            return false;
+            return true;
         }
         return mod.description().dependencies().stream().sorted().toList().equals(dependencies.stream().sorted().toList());
     }

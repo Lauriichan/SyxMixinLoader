@@ -8,6 +8,7 @@ import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -85,8 +86,6 @@ public final class ModManagerImpl extends ModManager {
             mods.add(modLoader.mod());
             loaders.add(modLoader);
         }
-        AtomicInteger configCount = new AtomicInteger(0), transformerCount = new AtomicInteger(0),
-            accessWidenerCount = new AtomicInteger(0), activatorCount = new AtomicInteger(0);
         if (!modTransformers.isEmpty()) {
             for (int i = 0; i < mods.size(); i++) {
                 MixinMod mod = mods.get(i);
@@ -103,6 +102,7 @@ public final class ModManagerImpl extends ModManager {
                 if (transformMod == null || !transformMod.isDirty()) {
                     continue;
                 }
+                mod.loader().logger().info("Mod description was modified");
                 mod.updateDescription(transformMod.modId(), transformMod.dependencies());
             }
         }
@@ -124,13 +124,20 @@ public final class ModManagerImpl extends ModManager {
         mods.addAll(sortedMods);
         loaders.clear();
         mods.forEach(mod -> loaders.add(mod.loader()));
+        mods.trim();
+        loaders.trim();
+        this.mods = ObjectLists.unmodifiable(mods);
+        this.loaders = ObjectLists.unmodifiable(loaders);
         for (MixinMod mod : mods) {
             ModClassLoader modLoader = mod.loader();
+            AtomicInteger configCount = new AtomicInteger(0), transformerCount = new AtomicInteger(0),
+                accessWidenerCount = new AtomicInteger(0), activatorCount = new AtomicInteger(0);
             modLoader.jars().forEach(jar -> {
                 for (String config : jar.getAttributeList(ModManifestAttributes.MIXIN_CONFIGS)) {
                     try {
-                        Mixins.addConfiguration(config, modLoader.mod());
-                        mixinConfigRegistrar.accept(config);
+                        String path = "@mod/%s:%s".formatted(mod.getId(), config);
+                        mixinConfigRegistrar.accept(path);
+                        Mixins.addConfiguration(path, modLoader.mod());
                         configCount.incrementAndGet();
                         modLoader.logger().debug("Loaded mixin config '%s'".formatted(config));
                     } catch (Throwable thrw) {
@@ -139,7 +146,7 @@ public final class ModManagerImpl extends ModManager {
                 }
                 for (String transformer : jar.getAttributeList(ModManifestAttributes.MIXIN_CLASS_TRANSFORMERS)) {
                     try {
-                        loadTransformer(modLoader, transformer);
+                        loadTransformer(modLoader, "@mod/%s:%s".formatted(mod.getId(), transformer));
                         transformerCount.incrementAndGet();
                         modLoader.logger().debug("Loaded transformer '%s'".formatted(transformer));
                     } catch (Throwable thrw) {
@@ -175,10 +182,6 @@ public final class ModManagerImpl extends ModManager {
                 .formatted(configCount, transformerCount, accessWidenerCount, activatorCount));
         }
         logger.info("Loaded %s out of %s found mod(s)".formatted(mods.size(), results.size()));
-        mods.trim();
-        loaders.trim();
-        this.mods = ObjectLists.unmodifiable(mods);
-        this.loaders = ObjectLists.unmodifiable(loaders);
     }
 
     /*
@@ -265,19 +268,9 @@ public final class ModManagerImpl extends ModManager {
         }
         return null;
     }
-
-    public ModResource findModResource(String name) {
-        if (loaders == null) {
-            return null;
-        }
-        InputStream stream;
-        for (final ModClassLoader loader : loaders) {
-            stream = loader.getResourceAsStream(name);
-            if (stream != null) {
-                return new ModResource(loader.mod(), stream);
-            }
-        }
-        return null;
+    
+    public Optional<ModClassLoader> findLoader(String modId) {
+        return loaders.stream().filter(loader -> loader.mod().getId().equals(modId)).findFirst();
     }
 
     final Class<?> loadClassByName(String name, boolean resolve, ModClassLoader caller) {
@@ -294,6 +287,9 @@ public final class ModManagerImpl extends ModManager {
     }
 
     final Class<?> loadClassByNameForGame(String name, boolean resolve) {
+        if (this.loaders == null) {
+            return null;
+        }
         for (final ModClassLoader loader : loaders) {
             try {
                 return loader.loadClass0(name, true, resolve, false, false);

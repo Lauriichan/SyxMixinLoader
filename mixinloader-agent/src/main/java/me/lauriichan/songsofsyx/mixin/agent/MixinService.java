@@ -46,6 +46,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
+import me.lauriichan.songsofsyx.mixin.modloader.ModClassLoader;
 import me.lauriichan.songsofsyx.mixin.modloader.ModManagerImpl;
 import net.fabricmc.accesswidener.AccessWidener;
 
@@ -205,33 +206,50 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
 
     @Override
     public InputStream getResourceAsStream(String name) {
-        InputStream in;
-        if (modManager != null && name.endsWith(".class") && (in = modManager.findResource(name)) != null) {
+        if (name.startsWith("@mod/")) {
+            if (modManager == null) {
+                return null;
+            }
+            name = name.substring(5);
+            int separator = name.indexOf(':');
+            ModClassLoader loader = modManager.findLoader(name.substring(0, separator)).orElse(null);
+            if (loader != null) {
+                InputStream inputStream = loader.getResourceAsStream(name.substring(separator + 1));
+                if (inputStream == null) {
+                    return null;
+                }
+                if (mixinConfigs != null && mixinConfigs.remove(name)) {
+                    if (mixinConfigs.isEmpty()) {
+                        // No longer needed
+                        mixinConfigs = null;
+                    }
+                    try (InputStreamReader resourceJson = new InputStreamReader(inputStream)) {
+                        JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
+                        if (json.has("plugin") && json.has("package")) {
+                            String pkg = json.get("package").getAsString();
+                            ObjectArrayFIFOQueue<String> queue = mixinConfigMap.get(pkg);
+                            if (queue == null) {
+                                mixinConfigMap.put(pkg, queue = new ObjectArrayFIFOQueue<>());
+                            }
+                            queue.enqueue(json.get("plugin").getAsString());
+                        } else if (!json.has("parent")) {
+                            json.addProperty("plugin", MIXIN_PLUGIN_PATH);
+                        }
+                        return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
+                    } catch (Exception _ignore) {}
+                }
+                return inputStream;
+            }
+            return null;
+        }
+        InputStream in = resourceStreamFromLoader(name);
+        if (in != null) {
             return in;
         }
-        if (mixinConfigs != null && mixinConfigs.remove(name)) {
-            if (mixinConfigs.isEmpty()) {
-                // No longer needed
-                mixinConfigs = null;
-            }
-            try (InputStreamReader resourceJson = new InputStreamReader(resourceStreamFromLoader(name))) {
-                JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
-                if (json.has("plugin") && json.has("package")) {
-                    String pkg = json.get("package").getAsString();
-                    ObjectArrayFIFOQueue<String> queue = mixinConfigMap.get(pkg);
-                    if (queue == null) {
-                        mixinConfigMap.put(pkg, queue = new ObjectArrayFIFOQueue<>());
-                    }
-                    queue.enqueue(json.get("plugin").getAsString());
-                } else if (!json.has("parent")) {
-                    json.addProperty("plugin", MIXIN_PLUGIN_PATH);
-                }
-                return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
-            } catch (Exception exp) {
-                return resourceStreamFromLoader(name);
-            }
+        if (modManager != null && name.endsWith(".class")) {
+            in = modManager.findResource(name);
         }
-        return resourceStreamFromLoader(name);
+        return in;
     }
 
     private InputStream resourceStreamFromLoader(String name) {
