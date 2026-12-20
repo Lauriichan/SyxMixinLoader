@@ -3,10 +3,12 @@
 .settings/
 .classpath
 .project
+*.iml
 
 # Build related
 target/
 .m2/
+lib/
 
 pom.xml.tag
 pom.xml.releaseBackup
