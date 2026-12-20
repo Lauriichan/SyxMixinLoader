@@ -93,7 +93,6 @@
 						<configuration>
 							<gameDataDirectory>${app.data}/songsofsyx</gameDataDirectory>
 							<versionizedLibraries>false</versionizedLibraries>
-							<generateLibraryLoadingJar>true</generateLibraryLoadingJar>
 							<steam>
 								<fileId>3859032469</fileId>
 							</steam>
