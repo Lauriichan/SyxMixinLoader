@@ -122,10 +122,10 @@ public class MixinSetupMojo extends AbstractMojo {
             getLog().info("Found %s mod(s) in runtime dependencies".formatted(runtimeDependencies.size()));
         }
         HashMap<String, ModDependency> dependencies = new HashMap<>();
-        if (mod.dependencies != null) {
-            for (DependencyConfig depConfig : mod.dependencies) {
+        if (mod.modDependencies != null) {
+            for (DependencyConfig depConfig : mod.modDependencies) {
                 if (dependencies.containsKey(depConfig.id)) {
-                    getLog().warn("Duplicated dependency '%s'".formatted(depConfig.id));
+                    getLog().warn("Duplicated mod dependency '%s'".formatted(depConfig.id));
                     continue;
                 }
                 String version = depConfig.version;

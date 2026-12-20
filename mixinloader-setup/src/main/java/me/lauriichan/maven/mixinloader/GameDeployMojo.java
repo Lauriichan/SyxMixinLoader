@@ -273,7 +273,7 @@ public class GameDeployMojo extends AbstractMojo {
             srcFile = project.getArtifact().getFile();
             targetFile = new File(scriptFolder, srcFile.getName());
             try {
-                FileUtils.copyFile(srcFile, targetFile);
+                ProjectHelper.copy(srcFile, targetFile);
                 getLog().info("Installing artifact jar '%s'".formatted(project.getId()));
             } catch (IOException e) {
                 getLog().error("Failed to copy artifact jar '%s' to '%s'".formatted(srcFile.getPath(), targetFile.getPath()), e);
@@ -307,7 +307,7 @@ public class GameDeployMojo extends AbstractMojo {
             }
         }
         try {
-            FileUtils.copyDirectory(gamePropertiesDirectory, distributionDirectory);
+            ProjectHelper.copy(gamePropertiesDirectory, distributionDirectory);
         } catch (IOException e) {
             throw new MojoFailureException("Failed to copy game property files from '%s' into distribution directory '%s'"
                 .formatted(gamePropertiesDirectory.getPath(), distributionDirectory.getPath()));
@@ -319,7 +319,7 @@ public class GameDeployMojo extends AbstractMojo {
                 targetFile = new File(librariesFolder, srcFile.getName());
                 getLog().info("Installing library jar '%s'".formatted(libraryArtifact.getId()));
                 try {
-                    FileUtils.copyFile(srcFile, targetFile);
+                    ProjectHelper.copy(srcFile, targetFile);
                 } catch (IOException e) {
                     getLog().error("Failed to copy library jar '%s' to '%s'".formatted(srcFile.getPath(), targetFile.getPath()), e);
                 }
@@ -346,7 +346,7 @@ public class GameDeployMojo extends AbstractMojo {
             }
         }
         try {
-            FileUtils.copyDirectory(distributionDirectory, modDirectory);
+            ProjectHelper.copy(distributionDirectory, modDirectory);
             getLog().info("Deployed mod distribution to game '%s'".formatted(modDirectory.getPath()));
         } catch (IOException e) {
             throw new MojoFailureException(

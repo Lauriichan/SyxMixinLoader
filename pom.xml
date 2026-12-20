@@ -13,6 +13,7 @@
 	</modules>
 
 	<properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.java.version>21</project.java.version>
 	</properties>
 

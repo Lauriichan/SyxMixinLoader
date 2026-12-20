@@ -10,7 +10,15 @@
  */
 package me.lauriichan.maven.mixinloader;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Iterator;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.apache.maven.model.Developer;
 import org.apache.maven.project.MavenProject;
@@ -53,6 +61,37 @@ public final class ProjectHelper {
             return builder.toString();
         }
         return null;
+    }
+    
+    public static void copy(File source, File target) throws IOException {
+        copy(source.toPath(), target.toPath());
+    }
+
+    public static void copy(Path source, Path target) throws IOException {
+        if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Source file or directory doesn't exist");
+        }
+        if (!Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
+            Path parent = target.getParent();
+            if (parent != null && !Files.exists(parent, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createDirectories(parent);
+            }
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
+        Path path, targetPath;
+        try (Stream<Path> stream = Files.walk(source)) {
+            Iterator<Path> iter = stream.iterator();
+            while (iter.hasNext()) {
+                path = iter.next();
+                targetPath = target.resolve(source.relativize(path));
+                if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.createDirectories(targetPath);
+                } else {
+                    Files.copy(path, targetPath, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
     }
 
 }

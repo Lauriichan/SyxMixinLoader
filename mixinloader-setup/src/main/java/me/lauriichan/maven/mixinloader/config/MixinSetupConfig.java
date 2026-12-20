@@ -24,8 +24,8 @@ public class MixinSetupConfig extends GameSetupConfig {
     @Parameter(name = "id", required = false)
     public String id;
     
-    @Parameter(name = "dependencies", required = false)
-    public DependencyConfig[] dependencies;
+    @Parameter(name = "modDependencies", required = false)
+    public DependencyConfig[] modDependencies;
     
     @Parameter(name = "detectFromRuntimeDependencies", defaultValue = "true", required = false)
     public boolean detectFromRuntimeDependencies = true;
