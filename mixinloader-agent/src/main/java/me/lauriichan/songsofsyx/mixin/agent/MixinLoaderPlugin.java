@@ -23,6 +23,14 @@ public final class MixinLoaderPlugin implements IMixinConfigPlugin {
         if (originalPluginPath == null) {
             return;
         }
+        try {
+            this.delegate = (IMixinConfigPlugin) service.getClassProvider().findClass(originalPluginPath, true).getDeclaredConstructor()
+                .newInstance();
+        } catch (ReflectiveOperationException e) {
+            logger.error("Failed to instantiate original mixin plugin: {}", originalPluginPath, e);
+            return;
+        }
+        this.delegate.onLoad(mixinPackage);
     }
 
     @Override

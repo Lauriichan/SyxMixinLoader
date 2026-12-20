@@ -218,7 +218,7 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
                 if (inputStream == null) {
                     return null;
                 }
-                if (mixinConfigs != null && mixinConfigs.remove(name)) {
+                if (mixinConfigs != null && mixinConfigs.remove("@mod/" + name)) {
                     if (mixinConfigs.isEmpty()) {
                         // No longer needed
                         mixinConfigs = null;
@@ -226,17 +226,24 @@ public final class MixinService extends MixinServiceAbstract implements IClassPr
                     try (InputStreamReader resourceJson = new InputStreamReader(inputStream)) {
                         JsonObject json = JsonParser.parseReader(resourceJson).getAsJsonObject();
                         if (json.has("plugin") && json.has("package")) {
+                            String plugin = json.get("plugin").getAsString();
+                            if (MIXIN_PLUGIN_PATH.equals(plugin)) {
+                                return inputStream;
+                            }
                             String pkg = json.get("package").getAsString();
                             ObjectArrayFIFOQueue<String> queue = mixinConfigMap.get(pkg);
                             if (queue == null) {
                                 mixinConfigMap.put(pkg, queue = new ObjectArrayFIFOQueue<>());
                             }
-                            queue.enqueue(json.get("plugin").getAsString());
+                            queue.enqueue(plugin);
+                            json.addProperty("plugin", MIXIN_PLUGIN_PATH);
                         } else if (!json.has("parent")) {
                             json.addProperty("plugin", MIXIN_PLUGIN_PATH);
                         }
                         return new FastByteArrayInputStream(json.toString().getBytes(StandardCharsets.UTF_8));
-                    } catch (Exception _ignore) {}
+                    } catch (Exception exp) {
+                        logger.debug("Failed to modify mixin config", exp);
+                    }
                 }
                 return inputStream;
             }
