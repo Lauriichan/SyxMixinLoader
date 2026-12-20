@@ -23,6 +23,15 @@
 			<url>https://repo.spongepowered.org/maven/</url>
 		</repository>
 	</repositories>
+	
+	<licenses>
+		<license>
+			<name>MIT License</name>
+			<url>https://github.com/Lauriichan/SyxMixinLoader/blob/master/LICENSE</url>
+		</license>
+	</licenses>
+	
+	<url>https://github.com/Lauriichan/SyxMixinLoader</url>
 
 	<dependencyManagement>
 		<dependencies>
