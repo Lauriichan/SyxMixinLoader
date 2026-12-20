@@ -8,6 +8,8 @@ And you can change the visibility of classes using fabric's accesswideners.
 
 Use in conjunction with [SyxModSetup](https://github.com/Lauriichan/SyxModSetup) for better use of the accesswideners and automatic modmixin.json creation.
 
+If you are having mod compatibility issues it can help to install [MixinLoader Compat](https://github.com/Lauriichan/SyxMixinLoaderCompat) and [GameAccessWidener](https://github.com/Lauriichan/SyxGameAccessWidener)
+
 ```xml
 <repositories>
   <repository>
