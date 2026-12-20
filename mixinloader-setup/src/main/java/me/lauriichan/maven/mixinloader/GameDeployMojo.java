@@ -10,12 +10,17 @@
  */
 package me.lauriichan.maven.mixinloader;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.math.BigInteger;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -23,6 +28,23 @@ import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileManager;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import javax.tools.JavaFileObject.Kind;
 
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.Artifact;
@@ -55,6 +77,8 @@ import me.lauriichan.maven.mixinloader.steam.SteamApi.WorkshopItemUpdateResult;
 import me.lauriichan.maven.mixinloader.steam.SteamApi.WorkshopUpdate;
 import me.lauriichan.maven.mixinloader.steam.SteamErrorResult;
 import me.lauriichan.maven.mixinloader.steam.SteamNative;
+import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
+import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
 
 @Mojo(name = "game-deploy", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true, requiresDependencyResolution = ResolutionScope.COMPILE)
 public class GameDeployMojo extends AbstractMojo {
@@ -345,6 +369,74 @@ public class GameDeployMojo extends AbstractMojo {
                     ProjectHelper.copy(srcFile, targetFile);
                 } catch (IOException e) {
                     getLog().error("Failed to copy library jar '%s' to '%s'".formatted(srcFile.getPath(), targetFile.getPath()), e);
+                }
+            }
+            if (generateLibraryLoadingJar) {
+                AtomicReference<String> generatedClass = new AtomicReference<>();
+                try {
+                    String packageName = (project.getGroupId() + '.' + project.getArtifactId()).toLowerCase().replaceAll("[^a-z0-9.]", "_");
+                    SimpleJavaFileObject sourceFile = new SimpleJavaFileObject(
+                        URI.create("string:///" + packageName.replace('.', '/') + "/ModLibraryLoader.java"), JavaFileObject.Kind.SOURCE) {
+                        @Override
+                        public CharSequence getCharContent(boolean ignoreEncodingErrors) throws IOException {
+                            String classContent = ExpressionEvaluator.parseTemplate("/templates/ModLibraryLoader.java.template",
+                                GameDeployMojo.class,
+                                ExpressionEvaluator.parseVariables("PACKAGE", packageName, "VERSIONIZED_LIBRARIES", versionizedLibraries));
+                            generatedClass.set(classContent);
+                            return classContent;
+                        }
+                    };
+                    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+                    DiagnosticCollector<JavaFileObject> collector = new DiagnosticCollector<>();
+                    ByteArrayOutputStream classOutput = new ByteArrayOutputStream();
+                    try (StandardJavaFileManager standardFM = compiler.getStandardFileManager(collector, null, StandardCharsets.UTF_8)) {
+                        JavaFileManager forwardedFM = new ForwardingJavaFileManager<>(standardFM) {
+                            @Override
+                            public JavaFileObject getJavaFileForOutput(Location location, String className, Kind kind, FileObject sibling)
+                                throws IOException {
+                                return new SimpleJavaFileObject(URI.create("mem:///" + className.replace('.', '/') + kind.extension),
+                                    kind) {
+                                    @Override
+                                    public OutputStream openOutputStream() throws IOException {
+                                        return classOutput;
+                                    }
+                                };
+                            }
+                        };
+
+                        Boolean commpilerResult = compiler.getTask(null, forwardedFM, collector,
+                            List.of("-cp",
+                                Path.of(IMixinActivator.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
+                                "-proc:none"),
+                            null, List.of(sourceFile)).call();
+                        if (Boolean.FALSE.equals(commpilerResult)) {
+                            StringBuilder errBuilder = new StringBuilder("ModLibraryLoader compilation failed:\n");
+                            for (Diagnostic<?> diagnostic : collector.getDiagnostics()) {
+                                errBuilder.append("  ").append(diagnostic.getMessage(null)).append('\n');
+                            }
+                            throw new IllegalStateException(errBuilder.toString());
+                        }
+                    }
+
+                    File file = new File(scriptFolder, project.getArtifactId() + "-libraryloader.jar");
+                    Manifest manifest = new Manifest();
+                    Attributes attributes = manifest.getMainAttributes();
+                    attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
+                    String classPath = packageName + ".ModLibraryLoader";
+                    attributes.putValue(ModManifestAttributes.MIXIN_ACTIVATOR, classPath);
+                    try (JarOutputStream jarOut = new JarOutputStream(new FileOutputStream(file), manifest)) {
+                        jarOut.putNextEntry(new JarEntry(classPath.replace('.', '/') + ".class"));
+                        jarOut.write(classOutput.toByteArray());
+                        jarOut.closeEntry();
+                    }
+                } catch (Throwable thrw) {
+                    if (thrw instanceof IllegalStateException ise) {
+                        getLog().error("Failed to generate library loader jar:\n%s\n\nClass generated:\n %s".formatted(ise.getMessage(),
+                            generatedClass.get()));
+                    } else {
+                        getLog().error("Failed to generate library loader jar, class generated:\n%s\n".formatted(generatedClass.get()),
+                            thrw);
+                    }
                 }
             }
         }

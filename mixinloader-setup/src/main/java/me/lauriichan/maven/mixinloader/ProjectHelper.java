@@ -62,7 +62,7 @@ public final class ProjectHelper {
         }
         return null;
     }
-    
+
     public static void copy(File source, File target) throws IOException {
         copy(source.toPath(), target.toPath());
     }

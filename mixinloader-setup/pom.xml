@@ -32,12 +32,35 @@
             </distributionManagement>
         </profile>
     </profiles>
+
+	<repositories>
+		<repository>
+			<id>spongepowered</id>
+			<url>https://repo.spongepowered.org/maven/</url>
+		</repository>
+        <repository>
+            <id>lauriichan</id>
+            <name>Lauriichan Maven Repository (Release)</name>
+            <url>https://maven.lauriichan.me/release</url>
+        </repository>
+	</repositories>
 	
 	<dependencies>
 		<dependency>
 			<groupId>me.lauriichan.laylib</groupId>
 			<artifactId>json</artifactId>
 			<version>0.4.2</version>
+		</dependency>
+		<dependency>
+			<groupId>me.lauriichan.songsofsyx.mixinloader</groupId>
+			<artifactId>mixinloader-api</artifactId>
+			<version>1.0.0</version>
+			<exclusions>
+				<exclusion>
+					<groupId>*</groupId>
+					<artifactId>*</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		
 		<!-- Steam -->
@@ -75,6 +98,14 @@
     </dependencies>
     <build>
         <plugins>
+        	<plugin>
+        	   <groupId>org.apache.maven.plugins</groupId>
+        	   <artifactId>maven-compiler-plugin</artifactId>
+        	   <version>3.16.0</version>
+        		<configuration>
+        			<proc>none</proc>
+        		</configuration>
+        	</plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-plugin-plugin</artifactId>

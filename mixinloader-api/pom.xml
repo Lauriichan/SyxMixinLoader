@@ -8,6 +8,10 @@
 		<version>1.0.0</version>
 	</parent>
 	<artifactId>mixinloader-api</artifactId>
+	
+	<properties>
+		<project.java.version>17</project.java.version>
+	</properties>
 
 	<dependencies>
 		<dependency>

@@ -111,7 +111,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                     Attributes attributes = manifest.getMainAttributes();
                     attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
                     for (HashMap.Entry<String, ArrayList<String>> entry : manifestEntries.entrySet()) {
-                        attributes.put(entry.getKey(), String.join(",", entry.getValue()));
+                        attributes.putValue(entry.getKey(), String.join(",", entry.getValue()));
                     }
                     try (OutputStream fileOut = manifestFile.openOutputStream()) {
                         manifest.write(fileOut);
