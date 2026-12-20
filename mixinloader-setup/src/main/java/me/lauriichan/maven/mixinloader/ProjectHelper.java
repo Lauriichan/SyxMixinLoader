@@ -20,6 +20,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Developer;
 import org.apache.maven.project.MavenProject;
 
@@ -92,6 +94,25 @@ public final class ProjectHelper {
                 }
             }
         }
+    }
+
+    public static final Path resolveDependencyJar(MavenSession session, Dependency dependency) {
+        if (!"jar".equals(dependency.getType())) {
+            return null;
+        }
+        Path path;
+        if ("system".equals(dependency.getScope()) && dependency.getSystemPath() != null) {
+            path = Path.of(dependency.getSystemPath());
+        } else {
+            path = Path.of(session.getLocalRepository().getBasedir()).resolve(dependency.getGroupId().replace('.', '/'))
+                .resolve(dependency.getArtifactId()).resolve(dependency.getVersion());
+            String fileName = dependency.getArtifactId() + '-' + dependency.getVersion();
+            if (dependency.getClassifier() != null && !dependency.getClassifier().isBlank()) {
+                fileName += '-' + dependency.getClassifier();
+            }
+            path = path.resolve(fileName + ".jar");
+        }
+        return Files.isRegularFile(path) ? path : null;
     }
 
 }
