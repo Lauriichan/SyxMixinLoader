@@ -1,5 +1,7 @@
 package me.lauriichan.songsofsyx.mixin.api;
 
+import me.lauriichan.songsofsyx.mixin.api.IModDescription.Version;
+
 public interface IModGameInfo {
     
     String loadId();
@@ -8,7 +10,7 @@ public interface IModGameInfo {
     
     String info();
     
-    int targetedGameVersion();
+    Version targetedGameVersion();
     
     int textureCacheSize();
 

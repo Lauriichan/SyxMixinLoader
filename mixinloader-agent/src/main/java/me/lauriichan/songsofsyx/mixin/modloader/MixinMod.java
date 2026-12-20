@@ -6,14 +6,24 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
+import me.lauriichan.songsofsyx.mixin.agent.ModFinder.GameVersion;
 import me.lauriichan.songsofsyx.mixin.api.IMod;
+import me.lauriichan.songsofsyx.mixin.api.IModDescription.Version;
 import me.lauriichan.songsofsyx.mixin.api.IModDescription.Dependency;
 import me.lauriichan.songsofsyx.mixin.api.IModGameInfo;
 
 final class MixinMod implements IMixinConfigSource, IMod {
     
-    static record GameInfo(ModFinder.Mod mod) implements IModGameInfo {
+    static record GameInfo(ModFinder.Mod mod, Version targetedGameVersion) implements IModGameInfo {
 
+        private static Version fromGameVersion(GameVersion version) {
+            return new Version(version.major(), version.minor(), version.patch());
+        }
+        
+        public GameInfo(ModFinder.Mod mod) {
+            this(mod, fromGameVersion(mod.info().targetedGameVersion()));
+        }
+        
         @Override
         public String loadId() {
             return mod.id();
@@ -27,11 +37,6 @@ final class MixinMod implements IMixinConfigSource, IMod {
         @Override
         public String info() {
             return mod.info().info();
-        }
-
-        @Override
-        public int targetedGameVersion() {
-            return mod.info().targetedGameVersion();
         }
 
         @Override

@@ -13,8 +13,60 @@ import game.VERSION;
 import me.lauriichan.songsofsyx.mixin.modloader.ModDiscoveryException;
 
 public final class ModFinder {
+    
+    public static record GameVersion(int major, int minor, int patch) implements Comparable<GameVersion> {
+        
+        public static final GameVersion of(String string) {
+            if (string.startsWith("V")) {
+                // Parser folder version
+                String[] parts = string.substring(1).split("_");
+                switch (parts.length) {
+                case 1:
+                    return new GameVersion(0, Integer.parseInt(parts[0]), 0);
+                case 2:
+                    return new GameVersion(0, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                default:
+                    if (parts.length == 0) {
+                        return null;
+                    }
+                    return new GameVersion(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+                }
+            }
+            String[] parts = string.split("\\.");
+            switch (parts.length) {
+            case 1:
+                return new GameVersion(Integer.parseInt(parts[0]), 0, 0);
+            case 2:
+                return new GameVersion(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), 0);
+            default:
+                if (parts.length == 0) {
+                    return null;
+                }
+                return new GameVersion(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+            }
+        }
 
-    public static record ModInfo(String name, String description, String version, String author, String info, int targetedGameVersion,
+        @Override
+        public int compareTo(final GameVersion version) {
+            int compare = Integer.compare(major, version.major);
+            if (compare != 0) {
+                return compare;
+            }
+            compare = Integer.compare(minor, version.minor);
+            if (compare != 0) {
+                return compare;
+            }
+            return Integer.compare(patch, version.patch);
+        }
+
+        @Override
+        public final String toString() {
+            return new StringBuilder().append(major).append('.').append(minor).append('.').append(patch).toString();
+        }
+        
+    }
+
+    public static record ModInfo(String name, String description, String version, String author, String info, GameVersion targetedGameVersion,
         int textureCacheSize, JsonEditor editor) {}
 
     public static record Mod(String id, ModInfo info, Path directory, Path versionDirectory, List<File> jars) {}
@@ -22,7 +74,7 @@ public final class ModFinder {
     public static record ModResult(String id, Path directory, Mod mod, ModDiscoveryException error) {}
 
     private final Path[] directories;
-    private final int gameVersion;
+    private final GameVersion gameVersion;
 
     public ModFinder(Path... directories) {
         ArrayList<Path> paths = new ArrayList<>(directories.length);
@@ -35,16 +87,16 @@ public final class ModFinder {
         this.gameVersion = detectGameVersion();
     }
     
-    public int gameVersion() {
+    public GameVersion gameVersion() {
         return gameVersion;
     }
     
-    private int detectGameVersion() {
+    private GameVersion detectGameVersion() {
         String gameVersionStr = System.getProperty("mixinloader.game.version");
         if (gameVersionStr != null) {
-            return Integer.parseInt(gameVersionStr);
+            return GameVersion.of(gameVersionStr);
         }
-        return VERSION.versionMajor(VERSION.VERSION);
+        return GameVersion.of(VERSION.VERSION_STRING);
     }
 
     public ModResult findMod(String modId) {
@@ -57,7 +109,7 @@ public final class ModFinder {
                 }
                 ArrayList<File> files = new ArrayList<>();
 
-                int bestVersion = -1;
+                GameVersion bestVersion = null;
                 Path versionDirectory = null;
                 try (Stream<Path> dirFiles = Files.list(directory)) {
                     Iterator<Path> dirIter = dirFiles.iterator();
@@ -71,16 +123,21 @@ public final class ModFinder {
                         if (name.charAt(0) != 'V') {
                             continue;
                         }
-                        int folderVersion;
                         try {
-                            folderVersion = Integer.parseInt(name.substring(1));
-                            if (folderVersion > bestVersion && folderVersion < gameVersion) {
+                            GameVersion folderVersion = GameVersion.of(name);
+                            if (folderVersion == null) {
+                                continue;
+                            }
+                            int suitability = gameVersion.compareTo(folderVersion);
+                            if (suitability < 0) {
+                                continue;
+                            }
+                            if (bestVersion == null || suitability == 0 || bestVersion.compareTo(folderVersion) < 0) {
                                 bestVersion = folderVersion;
                                 versionDirectory = path;
-                            } else if (folderVersion == gameVersion) {
-                                bestVersion = gameVersion;
-                                versionDirectory = path;
-                                break;
+                                if (suitability == 0) {
+                                    break;
+                                }
                             }
                         } catch (RuntimeException _ignore) {
                         }
@@ -93,7 +150,7 @@ public final class ModFinder {
                         new ModDiscoveryException(modId, directory, "Couldn't determine targeted game version", exp));
                     continue;
                 }
-                if (bestVersion == -1 || versionDirectory == null) {
+                if (bestVersion == null || versionDirectory == null) {
                     return null;
                 }
                 try (Stream<Path> scriptFolderFiles = Files.list(versionDirectory.resolve("script"))) {

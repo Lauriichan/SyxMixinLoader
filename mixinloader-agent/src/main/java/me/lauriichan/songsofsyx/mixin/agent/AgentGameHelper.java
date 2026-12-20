@@ -57,7 +57,7 @@ final class AgentGameHelper {
 
     }
 
-    static void restartWithoutClasspath(int gameVersion) {
+    static void restartWithoutClasspath(ModFinder.GameVersion gameVersion) {
         String[] jvmArgs = new LSettings().jvmArguments.get();
         int offset = OS.CURRENT == OS.MAC ? 1 : 0;
         String[] command = new String[jvmArgs.length + 4 + offset];
