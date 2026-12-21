@@ -71,7 +71,7 @@ public abstract class ModManager {
     }
     
     public Optional<? extends IMod> findMod(String modId) {
-        return findMod(modId);
+        return findMod(modId, SearchMode.ID);
     }
     
     public Optional<? extends IMod> findMod(String modId, SearchMode searchMode) {
