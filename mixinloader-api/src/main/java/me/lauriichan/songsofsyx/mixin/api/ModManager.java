@@ -61,6 +61,10 @@ public abstract class ModManager {
      * @return      the logger
      */
     public abstract ILogger getLogger(String name);
+    
+    public abstract ClassLoader gameLoader();
+    
+    public abstract IModDescription.Version gameVersion();
 
     public boolean isModActive(String modId) {
         return isModActive(modId, SearchMode.ID);

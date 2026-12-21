@@ -26,10 +26,12 @@ import me.lauriichan.songsofsyx.mixin.api.IClassTransformer;
 import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
 import me.lauriichan.songsofsyx.mixin.api.IMixinAgentAccess;
 import me.lauriichan.songsofsyx.mixin.api.IMod;
+import me.lauriichan.songsofsyx.mixin.api.IModDescription;
 import me.lauriichan.songsofsyx.mixin.api.IModLoader;
 import me.lauriichan.songsofsyx.mixin.api.IModTransformer;
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
 import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
+import me.lauriichan.songsofsyx.mixin.api.IModDescription.Version;
 import me.lauriichan.songsofsyx.mixin.modloader.util.DependencyGraph;
 import net.fabricmc.accesswidener.AccessWidenerReader;
 import net.fabricmc.accesswidener.AccessWidenerReader.AccessType;
@@ -50,12 +52,14 @@ public final class ModManagerImpl extends ModManager {
     private final ObjectList<ModClassLoader> loaders;
 
     private final GameClassLoader gameLoader;
+    private final IModDescription.Version gameVersion;
 
     private final AtomicBoolean fullyLoaded = new AtomicBoolean(false);
 
-    public ModManagerImpl(List<ModFinder.ModResult> results, MixinService service, Instrumentation instrumentation) {
+    public ModManagerImpl(List<ModFinder.ModResult> results, ModFinder.GameVersion gameVersion, MixinService service, Instrumentation instrumentation) {
         this.service = service;
         this.gameLoader = new GameClassLoader(this, ClassLoader.getSystemClassLoader());
+        this.gameVersion = MixinMod.fromGameVersion(gameVersion);
         IMixinConfigRegistrar mixinConfigRegistrar = service.initModManger(this, gameLoader);
         this.logger = service.getLogger("ModManager");
         Mixins.addConfiguration("mixins.mixinagent.json", MixinAgentSource.SOURCE);
@@ -214,10 +218,6 @@ public final class ModManagerImpl extends ModManager {
         service.registerTransformer(IClassTransformer.class.cast(clazz.getDeclaredConstructor().newInstance()));
     }
 
-    public GameClassLoader gameLoader() {
-        return gameLoader;
-    }
-
     public void fullyLoad() {
         if (!fullyLoaded.compareAndSet(false, true)) {
             return;
@@ -238,6 +238,16 @@ public final class ModManagerImpl extends ModManager {
     @Override
     public ILogger getLogger(String name) {
         return service.getLogger(name);
+    }
+    
+    @Override
+    public GameClassLoader gameLoader() {
+        return gameLoader;
+    }
+    
+    @Override
+    public Version gameVersion() {
+        return gameVersion;
     }
 
     @Override

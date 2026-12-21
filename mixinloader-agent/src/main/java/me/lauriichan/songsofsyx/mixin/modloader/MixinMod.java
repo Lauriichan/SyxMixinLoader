@@ -13,12 +13,12 @@ import me.lauriichan.songsofsyx.mixin.api.IModDescription.Dependency;
 import me.lauriichan.songsofsyx.mixin.api.IModGameInfo;
 
 final class MixinMod implements IMixinConfigSource, IMod {
+
+    public static Version fromGameVersion(GameVersion version) {
+        return new Version(version.major(), version.minor(), version.patch());
+    }
     
     static record GameInfo(ModFinder.Mod mod, Version targetedGameVersion) implements IModGameInfo {
-
-        private static Version fromGameVersion(GameVersion version) {
-            return new Version(version.major(), version.minor(), version.patch());
-        }
         
         public GameInfo(ModFinder.Mod mod) {
             this(mod, fromGameVersion(mod.info().targetedGameVersion()));

@@ -120,7 +120,7 @@ public final class MixinAgent {
 
         MixinService service = (MixinService) org.spongepowered.asm.service.MixinService.getService();
 
-        ModManagerImpl modManager = new ModManagerImpl(results, service, instrumentation);
+        ModManagerImpl modManager = new ModManagerImpl(results, modFinder.gameVersion(), service, instrumentation);
         instrumentation.addTransformer(new MixinClassFileTransformer(modManager, service));
 
         service.moveToPhase(Phase.PREINIT);
