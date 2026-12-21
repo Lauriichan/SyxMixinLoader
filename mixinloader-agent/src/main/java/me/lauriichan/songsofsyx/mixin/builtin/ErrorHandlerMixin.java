@@ -20,7 +20,7 @@ import util.error.ErrorHandler;
 @Mixin(ErrorHandler.class)
 public abstract class ErrorHandlerMixin {
 
-    @Inject(method = "error(Ljava/lang/Throwable;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", at = @At(value = "INVOKE", target = "Lsnake2d/util/process/Proccesser;exec(Ljava/lang/Class;[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/Process;", shift = Shift.BEFORE))
+    @Inject(method = "error(Ljava/lang/Throwable;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", at = @At(value = "CONSTANT", args="classValue=util/error/ErrorMessage", shift = Shift.BEFORE))
     private void changeArgs(CallbackInfo info, @Local(argsOnly = true) Throwable exception, @Local(name = "args") String[] args) {
         if (exception == null) {
             return;
