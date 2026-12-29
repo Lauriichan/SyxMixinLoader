@@ -142,6 +142,7 @@ public final class ModManifestProcessor extends AbstractProcessor {
                         messager.printMessage(Kind.ERROR, "Classes can not be registered as two different types, please split the class.");
                         continue;
                     }
+                    registered = true;
                     LinkedHashSet<String> list = manifestEntries.get(registerable.manifestEntry());
                     if (list == null) {
                         list = new LinkedHashSet<>();
