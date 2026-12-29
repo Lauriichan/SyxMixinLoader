@@ -41,6 +41,8 @@ public abstract class ScriptLoadMixin {
         if (loaded == null) {
             ModManagerImpl impl = (ModManagerImpl) ModManager.get();
             if (!impl.isFullyLoaded()) {
+                // TODO: THIS INITIALIZATION STEP HAS TO GO
+                //       IT IS SUPER UNNECESSARY
                 impl.fullyLoad();
             }
             ObjectArrayList<ScriptLoad> allLoadedScripts = new ObjectArrayList<>();

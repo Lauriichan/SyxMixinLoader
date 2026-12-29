@@ -186,7 +186,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
                     continue;
                 }
                 try {
-                    Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), false, this);
+                    Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, this);
                 } catch (ClassNotFoundException _ignore) {
                 }
             }
