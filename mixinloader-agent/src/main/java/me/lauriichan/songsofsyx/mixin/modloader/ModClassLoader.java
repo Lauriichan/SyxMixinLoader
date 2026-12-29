@@ -35,12 +35,14 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker;
 import me.lauriichan.songsofsyx.mixin.agent.ClassTracker.ExclusionType;
 import me.lauriichan.songsofsyx.mixin.agent.MixinService;
 import me.lauriichan.songsofsyx.mixin.agent.ModFinder;
 import me.lauriichan.songsofsyx.mixin.api.IModJar;
 import me.lauriichan.songsofsyx.mixin.api.IModLoader;
+import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
 
 public final class ModClassLoader extends SecureClassLoader implements Closeable, IModLoader {
 
@@ -69,20 +71,17 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
     }
 
     public static record JarRecord(File file, URL url, String jarUrl, JarFile jar, Manifest manifest, boolean manifestLoaded,
-        String cleanFileName) implements IModJar {
+        String cleanFileName, ObjectSet<String> initializeOnLoad) implements IModJar {
 
         private JarRecord(File file, URL url, JarFile jar, Manifest manifest, boolean manifestLoaded, String cleanFileName) {
-            this(file, url, "jar:" + url.toExternalForm() + "!/", jar, manifest, manifestLoaded, cleanFileName);
+            this(file, url, "jar:" + url.toExternalForm() + "!/", jar, manifest, manifestLoaded, cleanFileName,
+                ObjectSet.of(attributeListOf(manifest, ModManifestAttributes.INITIALIZE_CLASSES_ON_LOAD)));
         }
 
         private static final String[] EMPTY = new String[0];
 
         public String[] getAttributeList(String key) {
-            String str = manifest.getMainAttributes().getValue(key);
-            if (str == null || str.isBlank()) {
-                return EMPTY;
-            }
-            return str.split(",");
+            return attributeListOf(manifest, key);
         }
 
         public String getAttribute(String key) {
@@ -97,6 +96,14 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
             return str;
         }
 
+        
+        private static String[] attributeListOf(Manifest manifest, String key) {
+            String str = manifest.getMainAttributes().getValue(key);
+            if (str == null || str.isBlank()) {
+                return EMPTY;
+            }
+            return str.split(",");
+        }
     }
 
     private final Object2ObjectMap<String, Class<?>> classes = Object2ObjectMaps.synchronize(new Object2ObjectOpenHashMap<>());
@@ -177,6 +184,7 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
         if (!fullyLoaded.compareAndSet(false, true)) {
             return;
         }
+        String className;
         for (JarRecord jar : jars) {
             Iterator<JarEntry> iter = jar.jar().stream().iterator();
             JarEntry entry;
@@ -185,8 +193,9 @@ public final class ModClassLoader extends SecureClassLoader implements Closeable
                 if (entry.isDirectory() || entry.getName().contains("META-INF") || !entry.getName().endsWith(".class")) {
                     continue;
                 }
+                className = entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.');
                 try {
-                    Class.forName(entry.getName().substring(0, entry.getName().length() - 6).replace('/', '.'), true, this);
+                    Class.forName(className, jar.initializeOnLoad.contains(className), this);
                 } catch (ClassNotFoundException _ignore) {
                 }
             }

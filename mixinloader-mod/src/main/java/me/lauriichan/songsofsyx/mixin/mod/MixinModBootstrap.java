@@ -1,7 +1,9 @@
 package me.lauriichan.songsofsyx.mixin.mod;
 
 import me.lauriichan.songsofsyx.mixin.api.ModManager;
+import me.lauriichan.songsofsyx.mixin.api.annotation.InitializeOnLoad;
 
+@InitializeOnLoad
 final class MixinModBootstrap {
 
     static {

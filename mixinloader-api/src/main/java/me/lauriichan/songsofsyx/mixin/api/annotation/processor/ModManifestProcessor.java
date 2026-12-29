@@ -6,8 +6,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
@@ -34,8 +34,9 @@ import me.lauriichan.songsofsyx.mixin.api.IMixinActivator;
 import me.lauriichan.songsofsyx.mixin.api.IModTransformer;
 import me.lauriichan.songsofsyx.mixin.api.ModManifestAttributes;
 import me.lauriichan.songsofsyx.mixin.api.annotation.AutoRegister;
+import me.lauriichan.songsofsyx.mixin.api.annotation.InitializeOnLoad;
 
-public final class AutoRegisterProcessor extends AbstractProcessor {
+public final class ModManifestProcessor extends AbstractProcessor {
 
     private static record RegisterableResource(String manifestEntry, String fileExtension) {}
 
@@ -55,7 +56,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
     };
 
     private final RegisterableMirror[] registerMirrors = new RegisterableMirror[registerables.length];
-    private final HashMap<String, ArrayList<String>> manifestEntries = new HashMap<>();
+    private final HashMap<String, LinkedHashSet<String>> manifestEntries = new HashMap<>();
 
     @Override
     public synchronized void init(ProcessingEnvironment processingEnv) {
@@ -94,9 +95,9 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                             String fileName = path.getFileName().toString();
                             for (RegisterableResource resource : resources) {
                                 if (fileName.endsWith(resource.fileExtension())) {
-                                    ArrayList<String> list = manifestEntries.get(resource.manifestEntry());
+                                    LinkedHashSet<String> list = manifestEntries.get(resource.manifestEntry());
                                     if (list == null) {
-                                        list = new ArrayList<>();
+                                        list = new LinkedHashSet<>();
                                         manifestEntries.put(resource.manifestEntry(), list);
                                     }
                                     list.add(outputDir.relativize(path).toString().replace(File.separatorChar, '/'));
@@ -112,7 +113,7 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                     Manifest manifest = new Manifest();
                     Attributes attributes = manifest.getMainAttributes();
                     attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
-                    for (HashMap.Entry<String, ArrayList<String>> entry : manifestEntries.entrySet()) {
+                    for (HashMap.Entry<String, LinkedHashSet<String>> entry : manifestEntries.entrySet()) {
                         attributes.putValue(entry.getKey(), String.join(",", entry.getValue()));
                     }
                     try (OutputStream fileOut = manifestFile.openOutputStream()) {
@@ -141,9 +142,9 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                         messager.printMessage(Kind.ERROR, "Classes can not be registered as two different types, please split the class.");
                         continue;
                     }
-                    ArrayList<String> list = manifestEntries.get(registerable.manifestEntry());
+                    LinkedHashSet<String> list = manifestEntries.get(registerable.manifestEntry());
                     if (list == null) {
-                        list = new ArrayList<>();
+                        list = new LinkedHashSet<>();
                         manifestEntries.put(registerable.manifestEntry(), list);
                     } else if (!registerable.multiple()) {
                         messager.printMessage(Kind.ERROR, "There can only be one entry for '%s'".formatted(registerable.manifestEntry()),
@@ -155,6 +156,19 @@ public final class AutoRegisterProcessor extends AbstractProcessor {
                         "Registered '%s' as %s".formatted(typeElement.getQualifiedName().toString(), registerable.manifestEntry()));
                 }
             }
+        }
+        for (Element element : roundEnv.getElementsAnnotatedWith(InitializeOnLoad.class)) {
+            if (element.getKind() != ElementKind.CLASS || !(element instanceof TypeElement typeElement)) {
+                continue;
+            }
+            LinkedHashSet<String> list = manifestEntries.get(ModManifestAttributes.INITIALIZE_CLASSES_ON_LOAD);
+            if (list == null) {
+                list = new LinkedHashSet<>();
+                manifestEntries.put(ModManifestAttributes.INITIALIZE_CLASSES_ON_LOAD, list);
+            }
+            list.add(elements.getBinaryName(typeElement).toString());
+            messager.printMessage(Kind.NOTE,
+                "Marked '%s' as to be initialized on load".formatted(typeElement.getQualifiedName().toString()));
         }
         return false;
     }

@@ -11,5 +11,6 @@ public final class ModManifestAttributes {
     public static final String MIXIN_CONFIGS = "MixinConfigs";
     public static final String MIXIN_CLASS_TRANSFORMERS = "MixinClassTransformers";
     public static final String MIXIN_ACCESS_WIDENERS = "MixinAccessWideners";
+    public static final String INITIALIZE_CLASSES_ON_LOAD = "InitializeClassesOnLoad";
 
 }
